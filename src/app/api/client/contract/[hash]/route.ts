@@ -209,7 +209,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ hash
       }
       return tx.contract.update({
         where: { clientToken: hash },
-        data: { ...paymentChoice, clientSubmittedAt: new Date() },
+        data: { ...paymentChoice, clientSubmittedAt: new Date(), clientLinkOpen: false },
         include: CONTRACT_INCLUDE,
       })
     })

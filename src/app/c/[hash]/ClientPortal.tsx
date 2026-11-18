@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -40,11 +40,10 @@ export function ClientPortal({ hash }: Props) {
   const searchParams = useSearchParams()
   const dsEvent = searchParams.get('ds_event')
 
-  const queryClient = useQueryClient()
-
   const [stepOverride, setStepOverride] = useState<number | null>(null)
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({})
   const [showChildrenError, setShowChildrenError] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
   const [showPaymentError, setShowPaymentError] = useState(false)
   const [paymentDraft, setPaymentDraft] = useState<{ plan: string; method: string; installments: string } | null>(null)
 
@@ -81,9 +80,8 @@ export function ClientPortal({ hash }: Props) {
         }
         return r.json()
       }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['client', 'contract', hash] })
-      setStepOverride(2)
+    onSuccess: () => {
+      setSubmitted(true)
     },
   })
 
@@ -161,6 +159,31 @@ export function ClientPortal({ hash }: Props) {
     )
   }
 
+  if (submitted) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center px-4">
+        <div className="max-w-md text-center">
+          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-950/30">
+            <svg
+              className="h-8 w-8 text-green-600 dark:text-green-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h1 className="text-2xl font-bold">Respostas enviadas!</h1>
+          <p className="text-muted-foreground mt-3 text-sm">Recebemos as suas respostas.</p>
+          <p className="text-muted-foreground mt-2 text-xs">
+            Em caso de dúvidas, entre em contato com o Divercity Park.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   if (error || !contract || !contract.clientLinkOpen) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4">
@@ -206,7 +229,6 @@ export function ClientPortal({ hash }: Props) {
     return (
       <div className="mx-auto max-w-xl px-4 py-12">
         <div className="mb-8">
-          <div className="text-muted-foreground mb-2 text-xs">Passo {stepNumber(1)} de {totalSteps}</div>
           <h1 className="text-xl font-bold">Preencha seus dados</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Complete as informações do seu contrato.
@@ -355,33 +377,6 @@ export function ClientPortal({ hash }: Props) {
               {(saveMutation.error as Error).message}
             </p>
           )}
-        </div>
-      </div>
-    )
-  }
-
-  if (step === 2) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-12">
-        <div className="mb-8">
-          <div className="text-muted-foreground mb-2 text-xs">Passo {stepNumber(2)} de {totalSteps}</div>
-          <h1 className="text-xl font-bold">Respostas enviadas</h1>
-        </div>
-
-        <div className="mb-6 rounded-lg bg-green-50 p-4 text-center dark:bg-green-950/20">
-          <p className="text-sm font-medium text-green-700 dark:text-green-400">
-            Recebemos as suas respostas.
-          </p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Em caso de dúvidas, entre em contato com o Divercity Park.
-          </p>
-        </div>
-
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setStepOverride(1)}>
-            Editar respostas
-          </Button>
-          {DIGITAL_SIGNATURE_ENABLED && <Button onClick={() => setStepOverride(3)}>Continuar</Button>}
         </div>
       </div>
     )
