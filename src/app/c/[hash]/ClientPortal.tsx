@@ -7,34 +7,39 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Contract, ContractVariableType, Party } from '@/types/parties'
-import { buildContractValues, buildDefaultValues, getDefaultVariableLabel, isDefaultVariable } from '@/lib/contract-defaults'
+import { buildContractValues, buildDefaultValues, getCustomerField, getDefaultVariableLabel, isDefaultVariable, isFreeVariable } from '@/lib/contract-defaults'
 import { extractBodyVariables, getVariableInputProps, renderContractBody } from '@/lib/contract-render'
 import { ContractPreview } from '@/components/ui/contract-preview'
+import { DIGITAL_SIGNATURE_ENABLED } from '@/lib/digital-signature'
 import { GuestList } from './GuestList'
 
 type Props = { hash: string }
 
-const EDITABLE_DEFAULT_KEYS = new Set([
-  'cliente_name',
-  'cliente_email',
-  'cliente_phone',
-  'festa_children_count',
-  'festa_adults_count',
-  'festa_total_participants',
-])
-const INTEGER_DEFAULT_KEYS = new Set([
-  'festa_children_count',
-  'festa_adults_count',
-  'festa_total_participants',
-])
-
 function getDefaultInputProps(key: string) {
-  if (key === 'cliente_email') return { type: 'email' }
-  if (key === 'cliente_phone') return { type: 'tel', inputMode: 'tel' as const }
-  if (INTEGER_DEFAULT_KEYS.has(key)) {
-    return { type: 'number', inputMode: 'numeric' as const, step: 1, min: 0 }
-  }
+  const field = getCustomerField(key)
+  if (field === 'email') return { type: 'email' }
+  if (field === 'phone') return { type: 'tel', inputMode: 'tel' as const }
+  if (field === 'zipCode') return { type: 'text', inputMode: 'numeric' as const, maxLength: 9 }
+  if (field === 'state') return { type: 'text', maxLength: 2 }
   return { type: 'text' }
+}
+
+function PrintableContract({ html }: { html: string }) {
+  return (
+    <>
+      <style>{`
+        #contract-print { display: none; }
+        @media print {
+          body * { visibility: hidden; }
+          #contract-print { display: block; visibility: visible; position: absolute; top: 0; left: 0; right: 0; padding: 2rem; background: white; color: black; }
+          #contract-print * { visibility: visible; }
+        }
+      `}</style>
+      <div id="contract-print">
+        <ContractPreview html={html} />
+      </div>
+    </>
+  )
 }
 
 export function ClientPortal({ hash }: Props) {
@@ -95,17 +100,16 @@ export function ClientPortal({ hash }: Props) {
   const contractParty = (contract as Contract & { party?: Party & { contractTemplate?: { variables?: string[]; body?: string; variableTypes?: Record<string, ContractVariableType>; variableLabels?: Record<string, string> } } })?.party
   const template = contractParty?.contractTemplate
   const defaultValues = contractParty ? buildDefaultValues(contractParty as unknown as Parameters<typeof buildDefaultValues>[0]) : {}
-  const mergedValues = { ...defaultValues, ...(contract ? buildContractValues(contract) : {}), ...existingValues }
+  const mergedValues = { ...defaultValues, ...existingValues, ...(contract ? buildContractValues(contract) : {}) }
 
   const bodyVars = extractBodyVariables(contract?.body ?? '')
   const variableTypes = template?.variableTypes ?? {}
   const variableLabels = template?.variableLabels ?? {}
   const labelFor = (v: string) => variableLabels[v] || getDefaultVariableLabel(v)
-  const filledKeys = contract?.clientFilledKeys ?? []
   const isEditable = (v: string) => {
-    if (v.startsWith('contrato_')) return false
-    if (isDefaultVariable(v)) return !mergedValues[v] && EDITABLE_DEFAULT_KEYS.has(v)
-    return !existingValues[v] || filledKeys.includes(v)
+    if (v.startsWith('contrato_') || v.startsWith('festa_')) return false
+    if (v.startsWith('cliente_')) return getCustomerField(v) !== null || isFreeVariable(v)
+    return !isDefaultVariable(v)
   }
   const editableVars = bodyVars.filter(isEditable)
   const hasEditable = editableVars.length > 0
@@ -167,13 +171,21 @@ export function ClientPortal({ hash }: Props) {
   if (contract.status === 'signed' || contract.status === 'completed') {
     const renderedBody = renderContractBody(contract.body, mergedValues, variableTypes, { highlightMissing: true })
     return (
-      <div className="mx-auto max-w-3xl px-4 py-12">
-        <div className="mb-6 rounded-lg bg-green-50 p-4 text-center dark:bg-green-950/20">
-          <p className="font-semibold text-green-700 dark:text-green-400">Contrato assinado</p>
+      <>
+        <div className="mx-auto max-w-3xl px-4 py-12 print:hidden">
+          <div className="mb-6 rounded-lg bg-green-50 p-4 text-center dark:bg-green-950/20">
+            <p className="font-semibold text-green-700 dark:text-green-400">Contrato assinado</p>
+          </div>
+          <div className="mb-6 flex justify-end">
+            <Button variant="outline" onClick={() => window.print()}>
+              Baixar PDF
+            </Button>
+          </div>
+          <ContractPreview html={renderedBody} />
+          <GuestList hash={hash} />
         </div>
-        <ContractPreview html={renderedBody} />
-        <GuestList hash={hash} />
-      </div>
+        <PrintableContract html={renderedBody} />
+      </>
     )
   }
 
@@ -291,6 +303,44 @@ export function ClientPortal({ hash }: Props) {
           </p>
         </div>
       </div>
+    )
+  }
+
+  if (!DIGITAL_SIGNATURE_ENABLED) {
+    const printableBody = renderContractBody(contract.body, mergedValues, variableTypes, {
+      highlightMissing: false,
+    })
+
+    return (
+      <>
+        <div className="mx-auto max-w-xl px-4 py-12 print:hidden">
+          <div className="mb-8">
+            <div className="text-muted-foreground mb-2 text-xs">Passo {stepNumber(3)} de {totalSteps}</div>
+            <h1 className="text-xl font-bold">Baixar contrato</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Seus dados foram salvos. Baixe o PDF do contrato preenchido.
+            </p>
+          </div>
+
+          <div className="mb-6 rounded-lg border p-6">
+            <p className="text-sm font-medium">Assinatura digital ainda não disponível</p>
+            <p className="text-muted-foreground mt-1 text-xs">
+              Por enquanto, você pode baixar o contrato preenchido em PDF. Na janela que abrir,
+              escolha &quot;Salvar como PDF&quot;.
+            </p>
+          </div>
+
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => setStepOverride(2)}>
+              Voltar
+            </Button>
+            <Button onClick={() => window.print()} className="flex-1">
+              Baixar PDF
+            </Button>
+          </div>
+        </div>
+        <PrintableContract html={printableBody} />
+      </>
     )
   }
 

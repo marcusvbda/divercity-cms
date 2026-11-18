@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getDefaultVariableLabel } from '@/lib/contract-defaults'
+import { camelToSnake, getDefaultVariableLabel } from '@/lib/contract-defaults'
 
 type ColRow = { column_name: string }
 
@@ -13,7 +13,7 @@ function isSkipColumn(col: string): boolean {
   return false
 }
 
-const CONTRATO_KEYS = ['contrato_valor', 'contrato_status_pagamento', 'contrato_informacoes_adicionais']
+const CONTRATO_KEYS = ['contrato_data', 'contrato_valor', 'contrato_status_pagamento', 'contrato_informacoes_adicionais']
 
 export async function GET() {
   const [customerCols, partyCols] = await Promise.all([
@@ -33,16 +33,14 @@ export async function GET() {
   const festaCols   = partyCols.filter(({ column_name }) => !isSkipColumn(column_name))
 
   return NextResponse.json({
-    cliente: clienteCols.map(({ column_name }) => ({
-      key:      `cliente_${column_name}`,
-      variable: `{{cliente_${column_name}}}`,
-      label:    getDefaultVariableLabel(`cliente_${column_name}`),
-    })),
-    festa: festaCols.map(({ column_name }) => ({
-      key:      `festa_${column_name}`,
-      variable: `{{festa_${column_name}}}`,
-      label:    getDefaultVariableLabel(`festa_${column_name}`),
-    })),
+    cliente: clienteCols.map(({ column_name }) => {
+      const key = `cliente_${camelToSnake(column_name)}`
+      return { key, variable: `{{${key}}}`, label: getDefaultVariableLabel(key) }
+    }),
+    festa: festaCols.map(({ column_name }) => {
+      const key = `festa_${camelToSnake(column_name)}`
+      return { key, variable: `{{${key}}}`, label: getDefaultVariableLabel(key) }
+    }),
     contrato: CONTRATO_KEYS.map((key) => ({
       key,
       variable: `{{${key}}}`,

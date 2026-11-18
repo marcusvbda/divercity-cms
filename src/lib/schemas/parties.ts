@@ -8,6 +8,22 @@ export const CustomerSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
   email: z.string().email("Email inválido").optional().or(z.literal("")),
   phone: z.string().optional(),
+  rg: z.string().optional(),
+  address: z.string().optional(),
+  addressNumber: z.string().optional(),
+  complement: z.string().optional(),
+  neighborhood: z.string().optional(),
+  zipCode: z
+    .string()
+    .regex(/^\d{8}$/, "CEP deve ter 8 dígitos")
+    .optional()
+    .or(z.literal("")),
+  city: z.string().optional(),
+  state: z
+    .string()
+    .length(2, "Estado deve ter 2 letras (UF)")
+    .optional()
+    .or(z.literal("")),
 });
 
 export const ContractPaymentStatusSchema = z.enum(["unpaid", "partial", "paid"]);

@@ -3,10 +3,15 @@ import { prisma } from '@/lib/prisma'
 import { createSigningSession } from '@/lib/docusign'
 import { renderContractBody } from '@/lib/contract-render'
 import type { ContractVariableType } from '@/types/parties'
+import { DIGITAL_SIGNATURE_ENABLED } from '@/lib/digital-signature'
 import { buildContractValues, buildDefaultValues } from '@/lib/contract-defaults'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ hash: string }> }) {
   const { hash } = await params
+
+  if (!DIGITAL_SIGNATURE_ENABLED) {
+    return NextResponse.json({ error: 'Assinatura digital indisponível no momento' }, { status: 403 })
+  }
 
   const contract = await prisma.contract.findUnique({
     where: { clientToken: hash },
@@ -31,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ has
 
   const defaultValues = buildDefaultValues(party as unknown as Parameters<typeof buildDefaultValues>[0])
   const userValues = contract.fieldValues as Record<string, string>
-  const mergedValues = { ...defaultValues, ...buildContractValues(contract), ...userValues }
+  const mergedValues = { ...defaultValues, ...userValues, ...buildContractValues(contract) }
 
   const contractHtml = renderContractBody(
     contract.body,

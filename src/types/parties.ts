@@ -16,6 +16,14 @@ export interface Customer {
   name: string;
   email?: string | null;
   phone?: string | null;
+  rg?: string | null;
+  address?: string | null;
+  addressNumber?: string | null;
+  complement?: string | null;
+  neighborhood?: string | null;
+  zipCode?: string | null;
+  city?: string | null;
+  state?: string | null;
   createdAt: string;
   updatedAt: string;
 }

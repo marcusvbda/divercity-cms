@@ -1,5 +1,6 @@
 'use client'
 
+import { DIGITAL_SIGNATURE_ENABLED } from '@/lib/digital-signature'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -41,6 +42,7 @@ import {
   buildDefaultValues,
   getDefaultVariableLabel,
   isDefaultVariable,
+  isFreeVariable,
   CONTRACT_PAYMENT_STATUS_LABELS,
 } from '@/lib/contract-defaults'
 import { extractBodyVariables, getVariableInputProps, renderContractBody } from '@/lib/contract-render'
@@ -71,7 +73,7 @@ function handleGeneratePdf(contract: {
   id: number
   docusignEnvelopeId?: string | null
 }) {
-  if (contract.docusignEnvelopeId) {
+  if (DIGITAL_SIGNATURE_ENABLED && contract.docusignEnvelopeId) {
     window.open(`/api/admin/contracts/${contract.id}/pdf`, '_blank')
   } else {
     window.print()
@@ -127,7 +129,7 @@ function VariablesEditor({
         <div className="grid gap-3 sm:grid-cols-2">
           {variables.map((variable) => {
             const label = labels[variable] || getDefaultVariableLabel(variable)
-            if (isDefaultVariable(variable)) {
+            if (isDefaultVariable(variable) && !isFreeVariable(variable)) {
               return (
                 <div key={variable} className="flex flex-col gap-1.5">
                   <Label>{label}</Label>
@@ -160,7 +162,9 @@ function VariablesEditor({
           onClick={() =>
             mutation.mutate(
               Object.fromEntries(
-                Object.entries(values).filter(([key]) => !isDefaultVariable(key))
+                Object.entries(values).filter(
+                  ([key]) => !isDefaultVariable(key) || isFreeVariable(key)
+                )
               )
             )
           }
@@ -464,8 +468,8 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
   const userValues = contract.fieldValues as Record<string, string>
   const mergedValues = {
     ...defaultValues,
-    ...buildContractValues(contract),
     ...userValues,
+    ...buildContractValues(contract),
   }
 
   const allVars = extractBodyVariables(bodyToRender)
@@ -527,15 +531,17 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
               Link: {contract.clientLinkOpen ? 'Aberto' : 'Fechado'}
             </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => generateTokenMutation.mutate()}
-              disabled={generateTokenMutation.isPending}
-            >
-              <ClipboardCopyIcon className="size-4" />
-              Copiar link
-            </Button>
+            {contract.clientLinkOpen && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => generateTokenMutation.mutate()}
+                disabled={generateTokenMutation.isPending}
+              >
+                <ClipboardCopyIcon className="size-4" />
+                Copiar link
+              </Button>
+            )}
 
             <Button
               variant="outline"

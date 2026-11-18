@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { isDefaultVariable } from '@/lib/contract-defaults'
+import {
+  getCustomerField,
+  isDefaultVariable,
+  isFreeVariable,
+  type CustomerFieldName,
+} from '@/lib/contract-defaults'
 import { ContractFieldValuesSchema } from '@/lib/schemas/parties'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ hash: string }> }) {
@@ -17,12 +22,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ has
 const CONTRACT_INCLUDE = { party: { include: { customer: true, contractTemplate: true } } } as const
 
 const EmailSchema = z.string().email()
-const CUSTOMER_KEYS = ['cliente_name', 'cliente_email', 'cliente_phone'] as const
-const PARTY_COUNT_FIELDS = {
-  festa_children_count: 'childrenCount',
-  festa_adults_count: 'adultsCount',
-  festa_total_participants: 'totalParticipants',
-} as const
 
 function bodyHasVariable(body: string, key: string) {
   return new RegExp(`\\{\\{\\s*${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\}\\}`).test(body)
@@ -53,69 +52,75 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ hash
   const { party } = existing
   const extraVariables = new Set(party.contractTemplate.variables.filter((v) => !isDefaultVariable(v)))
   const existingValues = (existing.fieldValues ?? {}) as Record<string, string>
-  const filledKeys = new Set(existing.clientFilledKeys)
   const merged: Record<string, string> = { ...existingValues }
   const accepted: string[] = []
-  const customerData: { name?: string; email?: string; phone?: string } = {}
-  const partyData: { childrenCount?: number; adultsCount?: number; totalParticipants?: number } = {}
+  const customerData: Partial<Record<CustomerFieldName, string>> = {}
 
   for (const [key, rawValue] of Object.entries(parsed.data)) {
     const value = rawValue.trim()
+    const customerField = getCustomerField(key)
 
-    if (extraVariables.has(key)) {
-      if (existingValues[key] && !filledKeys.has(key)) continue
-      merged[key] = rawValue
-      if (value !== '') accepted.push(key)
-      continue
-    }
+    if (customerField) {
+      if (value === '' || !bodyHasVariable(existing.body, key)) continue
 
-    if (value === '' || !bodyHasVariable(existing.body, key)) continue
-
-    if ((CUSTOMER_KEYS as readonly string[]).includes(key)) {
-      if (key === 'cliente_name') {
-        if (!party.customer.name?.trim()) customerData.name = value
-      } else if (key === 'cliente_email') {
-        if (party.customer.email?.trim()) continue
+      if (customerField === 'email') {
         if (!EmailSchema.safeParse(value).success) {
           return NextResponse.json({ error: 'E-mail inválido' }, { status: 400 })
         }
         customerData.email = value
-      } else {
-        if (party.customer.phone?.trim()) continue
+      } else if (customerField === 'phone') {
         const digits = value.replace(/\D/g, '')
         if (digits.length < 10 || digits.length > 13) {
           return NextResponse.json({ error: 'Telefone inválido' }, { status: 400 })
         }
         customerData.phone = digits
+      } else if (customerField === 'cpf') {
+        const digits = value.replace(/\D/g, '')
+        if (digits.length !== 11) return NextResponse.json({ error: 'CPF inválido' }, { status: 400 })
+        customerData.cpf = digits
+      } else if (customerField === 'zipCode') {
+        const digits = value.replace(/\D/g, '')
+        if (digits.length !== 8) return NextResponse.json({ error: 'CEP inválido' }, { status: 400 })
+        customerData.zipCode = digits
+      } else if (customerField === 'state') {
+        const uf = value.toUpperCase()
+        if (!/^[A-Z]{2}$/.test(uf)) {
+          return NextResponse.json({ error: 'Estado inválido. Use a sigla com 2 letras' }, { status: 400 })
+        }
+        customerData.state = uf
+      } else {
+        customerData[customerField] = value
       }
       continue
     }
 
-    if (Object.hasOwn(PARTY_COUNT_FIELDS, key)) {
-      const field = PARTY_COUNT_FIELDS[key as keyof typeof PARTY_COUNT_FIELDS]
-      if (party[field] !== null) continue
-      if (!/^\d{1,6}$/.test(value)) {
-        return NextResponse.json({ error: 'Informe um número inteiro maior ou igual a zero' }, { status: 400 })
-      }
-      partyData[field] = Number(value)
+    const isFreeCustomerVariable = key.startsWith('cliente_') && isFreeVariable(key)
+    if (extraVariables.has(key) || (isFreeCustomerVariable && bodyHasVariable(existing.body, key))) {
+      merged[key] = rawValue
+      if (value !== '') accepted.push(key)
     }
   }
 
-  const contract = await prisma.$transaction(async (tx) => {
-    if (Object.keys(customerData).length > 0) {
-      await tx.customer.update({ where: { id: party.customerId }, data: customerData })
-    }
-    if (Object.keys(partyData).length > 0) {
-      await tx.party.update({ where: { id: party.id }, data: partyData })
-    }
-    return tx.contract.update({
-      where: { clientToken: hash },
-      data: {
-        fieldValues: merged,
-        clientFilledKeys: [...new Set([...existing.clientFilledKeys, ...accepted])],
-      },
-      include: CONTRACT_INCLUDE,
+  try {
+    const contract = await prisma.$transaction(async (tx) => {
+      if (Object.keys(customerData).length > 0) {
+        await tx.customer.update({ where: { id: party.customerId }, data: customerData })
+      }
+      return tx.contract.update({
+        where: { clientToken: hash },
+        data: {
+          fieldValues: merged,
+          clientFilledKeys: [...new Set([...existing.clientFilledKeys, ...accepted])],
+        },
+        include: CONTRACT_INCLUDE,
+      })
     })
-  })
-  return NextResponse.json(contract)
+    return NextResponse.json(contract)
+  } catch (err) {
+    if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'P2002') {
+      return NextResponse.json({ error: 'Já existe um cliente cadastrado com este CPF' }, { status: 409 })
+    }
+    console.error(err)
+    return NextResponse.json({ error: 'Erro ao salvar seus dados' }, { status: 500 })
+  }
 }

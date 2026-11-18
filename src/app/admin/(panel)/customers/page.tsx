@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { PlusIcon, PencilIcon, TrashIcon } from 'lucide-react'
+import { PlusIcon, PencilIcon, TrashIcon, EyeIcon } from 'lucide-react'
 import { Button } from '@/components/admin/ui/button'
 import { DataTable } from '@/components/admin/data-table'
 import { toast } from 'sonner'
@@ -58,7 +58,10 @@ export default function CustomersPage() {
         filters={[{ key: 'search', placeholder: 'Buscar por nome ou CPF...', type: 'search' }]}
         actions={customer => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" nativeButton={false} render={<Link href={`/admin/customers/${customer.id}`} />}>
+            <Button variant="ghost" size="icon" title="Ver detalhes" nativeButton={false} render={<Link href={`/admin/customers/${customer.id}/details`} />}>
+              <EyeIcon className="size-4" />
+            </Button>
+            <Button variant="ghost" size="icon" title="Editar" nativeButton={false} render={<Link href={`/admin/customers/${customer.id}`} />}>
               <PencilIcon className="size-4" />
             </Button>
             <Button

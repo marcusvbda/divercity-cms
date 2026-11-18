@@ -111,6 +111,14 @@ model Customer {
   name      String
   email     String?
   phone     String?
+  rg            String?
+  address       String?
+  addressNumber String?
+  complement    String?
+  neighborhood  String?
+  zipCode       String?
+  city          String?
+  state         String?
   parties   Party[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

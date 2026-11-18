@@ -1,5 +1,6 @@
 'use client'
 
+import { DIGITAL_SIGNATURE_ENABLED } from '@/lib/digital-signature'
 import { useParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -69,7 +70,7 @@ export default function PartyContractPage() {
   })
 
   function handlePrint() {
-    if (contract?.docusignEnvelopeId) {
+    if (DIGITAL_SIGNATURE_ENABLED && contract?.docusignEnvelopeId) {
       window.open(`/api/admin/contracts/${contract.id}/pdf`, '_blank')
     } else {
       window.print()
@@ -138,15 +139,17 @@ export default function PartyContractPage() {
               Link do cliente: {contract.clientLinkOpen ? 'Aberto' : 'Fechado'}
             </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => generateTokenMutation.mutate()}
-              disabled={generateTokenMutation.isPending}
-            >
-              <ClipboardCopyIcon className="size-4" />
-              Copiar link
-            </Button>
+            {contract.clientLinkOpen && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => generateTokenMutation.mutate()}
+                disabled={generateTokenMutation.isPending}
+              >
+                <ClipboardCopyIcon className="size-4" />
+                Copiar link
+              </Button>
+            )}
 
             <Button variant="outline" size="sm" onClick={handlePrint}>
               <PrinterIcon className="size-4" />

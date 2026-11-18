@@ -54,7 +54,20 @@ export default function EditCustomerPage() {
       <CustomerForm
         title="Editar Cliente"
         description={customer?.name}
-        defaultValues={customer ? { name: customer.name, cpf: customer.cpf, email: customer.email ?? '', phone: customer.phone ?? '' } : undefined}
+        defaultValues={customer ? {
+          name: customer.name,
+          cpf: customer.cpf,
+          email: customer.email ?? '',
+          phone: customer.phone ?? '',
+          rg: customer.rg ?? '',
+          address: customer.address ?? '',
+          addressNumber: customer.addressNumber ?? '',
+          complement: customer.complement ?? '',
+          neighborhood: customer.neighborhood ?? '',
+          zipCode: customer.zipCode ?? '',
+          city: customer.city ?? '',
+          state: customer.state ?? '',
+        } : undefined}
         onSubmit={mutation.mutate}
         isLoading={mutation.isPending}
       />
