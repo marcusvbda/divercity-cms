@@ -47,10 +47,52 @@ export const PartySchema = z.object({
 
 const PARTIAL_PAYMENT_INFO_MESSAGE = "Descreva a negociação do pagamento parcial";
 
+const PaymentDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida")
+  .nullable()
+  .optional();
+const PaymentAmountSchema = z.number().min(0, "Valor inválido").nullable().optional();
+
 const ContractPaymentBaseSchema = z.object({
   paymentStatus: ContractPaymentStatusSchema,
   additionalInfo: z.string().trim().optional().nullable(),
+  entryAmount: PaymentAmountSchema,
+  entryDate: PaymentDateSchema,
+  settlementAmount: PaymentAmountSchema,
+  settlementDate: PaymentDateSchema,
+  paymentPlan: z.string().nullable().optional(),
+  paymentMethod: z.string().nullable().optional(),
+  cardInstallments: z.number().int().min(1).max(3).nullable().optional(),
 });
+
+export type PartialPaymentFields = {
+  paymentStatus: "unpaid" | "partial" | "paid";
+  entryAmount?: number | null;
+  entryDate?: string | null;
+  settlementAmount?: number | null;
+  settlementDate?: string | null;
+};
+
+export function getPartialPaymentErrors(data: PartialPaymentFields): Record<string, string> {
+  if (data.paymentStatus !== "partial") return {};
+  const errors: Record<string, string> = {};
+  const validDate = (value?: string | null) =>
+    !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime());
+
+  if (!data.entryAmount || data.entryAmount <= 0) errors.entryAmount = "Informe o valor da entrada";
+  if (!validDate(data.entryDate)) errors.entryDate = "Informe a data da entrada";
+  if (!data.settlementAmount || data.settlementAmount <= 0) errors.settlementAmount = "Informe o valor da quitação";
+  if (!validDate(data.settlementDate)) errors.settlementDate = "Informe a data da quitação";
+  if (
+    !errors.entryDate &&
+    !errors.settlementDate &&
+    data.settlementDate! < data.entryDate!
+  ) {
+    errors.settlementDate = "A quitação não pode ser anterior à entrada";
+  }
+  return errors;
+}
 
 export const ContractPaymentSchema = ContractPaymentBaseSchema.extend({
   value: z.number().min(0, "Valor inválido"),

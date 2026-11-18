@@ -7,39 +7,33 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Contract, ContractVariableType, Party } from '@/types/parties'
-import { buildContractValues, buildDefaultValues, getCustomerField, getDefaultVariableLabel, isDefaultVariable, isFreeVariable } from '@/lib/contract-defaults'
-import { extractBodyVariables, getVariableInputProps, renderContractBody } from '@/lib/contract-render'
+import { INTAKE_FIELDS, buildContractValues, buildDefaultValues, getCustomerField, getDefaultVariableLabel, isAdultsCountVariable, isChildrenCountVariable, MAX_PARTICIPANTS, utcDateInput } from '@/lib/contract-defaults'
+import { renderContractBody } from '@/lib/contract-render'
 import { ContractPreview } from '@/components/ui/contract-preview'
 import { DIGITAL_SIGNATURE_ENABLED } from '@/lib/digital-signature'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import {
+  CARD_INSTALLMENTS,
+  PAYMENT_METHODS,
+  PAYMENT_PLANS,
+  validatePaymentChoice,
+} from '@/lib/payment-choice'
 import { GuestList } from './GuestList'
 
 type Props = { hash: string }
 
+
 function getDefaultInputProps(key: string) {
+  if (isChildrenCountVariable(key)) return { type: 'number', inputMode: 'numeric' as const, min: 1, max: MAX_PARTICIPANTS, step: 1 }
+  if (isAdultsCountVariable(key)) return { type: 'number', inputMode: 'numeric' as const, min: 0, max: MAX_PARTICIPANTS, step: 1 }
+  if (key === 'festa_date') return { type: 'date' }
+  if (key === 'festa_starttime' || key === 'festa_endtime') return { type: 'time' }
   const field = getCustomerField(key)
   if (field === 'email') return { type: 'email' }
   if (field === 'phone') return { type: 'tel', inputMode: 'tel' as const }
   if (field === 'zipCode') return { type: 'text', inputMode: 'numeric' as const, maxLength: 9 }
   if (field === 'state') return { type: 'text', maxLength: 2 }
   return { type: 'text' }
-}
-
-function PrintableContract({ html }: { html: string }) {
-  return (
-    <>
-      <style>{`
-        #contract-print { display: none; }
-        @media print {
-          body * { visibility: hidden; }
-          #contract-print { display: block; visibility: visible; position: absolute; top: 0; left: 0; right: 0; padding: 2rem; background: white; color: black; }
-          #contract-print * { visibility: visible; }
-        }
-      `}</style>
-      <div id="contract-print">
-        <ContractPreview html={html} />
-      </div>
-    </>
-  )
 }
 
 export function ClientPortal({ hash }: Props) {
@@ -50,6 +44,9 @@ export function ClientPortal({ hash }: Props) {
 
   const [stepOverride, setStepOverride] = useState<number | null>(null)
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({})
+  const [showChildrenError, setShowChildrenError] = useState(false)
+  const [showPaymentError, setShowPaymentError] = useState(false)
+  const [paymentDraft, setPaymentDraft] = useState<{ plan: string; method: string; installments: string } | null>(null)
 
   const {
     data: contract,
@@ -66,11 +63,17 @@ export function ClientPortal({ hash }: Props) {
   })
 
   const saveMutation = useMutation({
-    mutationFn: (values: Record<string, string>) =>
+    mutationFn: ({
+      values,
+      payment,
+    }: {
+      values: Record<string, string>
+      payment?: { plan: string; method: string; installments: number | null }
+    }) =>
       fetch(`/api/client/contract/${hash}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fieldValues: values }),
+        body: JSON.stringify({ fieldValues: values, payment }),
       }).then(async (r) => {
         if (!r.ok) {
           const body = await r.json().catch(() => null)
@@ -78,8 +81,8 @@ export function ClientPortal({ hash }: Props) {
         }
         return r.json()
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['client', 'contract', hash] })
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['client', 'contract', hash] })
       setStepOverride(2)
     },
   })
@@ -102,22 +105,40 @@ export function ClientPortal({ hash }: Props) {
   const defaultValues = contractParty ? buildDefaultValues(contractParty as unknown as Parameters<typeof buildDefaultValues>[0]) : {}
   const mergedValues = { ...defaultValues, ...existingValues, ...(contract ? buildContractValues(contract) : {}) }
 
-  const bodyVars = extractBodyVariables(contract?.body ?? '')
   const variableTypes = template?.variableTypes ?? {}
-  const variableLabels = template?.variableLabels ?? {}
-  const labelFor = (v: string) => variableLabels[v] || getDefaultVariableLabel(v)
-  const isEditable = (v: string) => {
-    if (v.startsWith('contrato_') || v.startsWith('festa_')) return false
-    if (v.startsWith('cliente_')) return getCustomerField(v) !== null || isFreeVariable(v)
-    return !isDefaultVariable(v)
+  const labelFor = (v: string) => getDefaultVariableLabel(v)
+  const editableVars = INTAKE_FIELDS
+  const paymentChoice = paymentDraft ?? {
+    plan: contract?.paymentPlan ?? '',
+    method: contract?.paymentMethod ?? '',
+    installments: contract?.cardInstallments ? String(contract.cardInstallments) : '',
   }
-  const editableVars = bodyVars.filter(isEditable)
-  const hasEditable = editableVars.length > 0
-  const defaultStep = dsEvent === 'signing_complete' ? 4 : hasEditable ? 1 : 2
+  const paymentPayload = {
+    plan: paymentChoice.plan,
+    method: paymentChoice.method,
+    installments: paymentChoice.method === 'card' && paymentChoice.installments ? Number(paymentChoice.installments) : null,
+  }
+  const paymentError = validatePaymentChoice(paymentPayload)
+  const defaultStep = dsEvent === 'signing_complete' ? 4 : 1
   const step = stepOverride ?? defaultStep
-  const totalSteps = hasEditable ? 3 : 2
-  const stepNumber = (n: number) => (hasEditable ? n : n - 1)
-  const inputValue = (v: string) => fieldValues[v] ?? mergedValues[v] ?? ''
+  const totalSteps = 2 + (DIGITAL_SIGNATURE_ENABLED ? 1 : 0)
+  const stepNumber = (n: number) => n
+  const inputValue = (v: string) => {
+    if (fieldValues[v] !== undefined) return fieldValues[v]
+    if (v === 'festa_date') return utcDateInput(contractParty?.date)
+    if (isChildrenCountVariable(v)) return mergedValues[v] || '1'
+    if (isAdultsCountVariable(v)) return mergedValues[v] || '0'
+    return mergedValues[v] ?? ''
+  }
+  const childrenVar = editableVars.find(isChildrenCountVariable)
+  const childrenInvalid =
+    childrenVar !== undefined && !(/^\d+$/.test(inputValue(childrenVar).trim()) && Number(inputValue(childrenVar)) >= 1)
+  const adultsVar = editableVars.find(isAdultsCountVariable)
+  const adultsInvalid = adultsVar !== undefined && !/^\d+$/.test(inputValue(adultsVar).trim())
+  const participantsTotal =
+    (childrenVar !== undefined ? Number(inputValue(childrenVar)) || 0 : 0) +
+    (adultsVar !== undefined ? Number(inputValue(adultsVar)) || 0 : 0)
+  const participantsTooMany = participantsTotal > MAX_PARTICIPANTS
 
   const completeMutation = useMutation({
     mutationFn: () =>
@@ -171,21 +192,13 @@ export function ClientPortal({ hash }: Props) {
   if (contract.status === 'signed' || contract.status === 'completed') {
     const renderedBody = renderContractBody(contract.body, mergedValues, variableTypes, { highlightMissing: true })
     return (
-      <>
-        <div className="mx-auto max-w-3xl px-4 py-12 print:hidden">
-          <div className="mb-6 rounded-lg bg-green-50 p-4 text-center dark:bg-green-950/20">
-            <p className="font-semibold text-green-700 dark:text-green-400">Contrato assinado</p>
-          </div>
-          <div className="mb-6 flex justify-end">
-            <Button variant="outline" onClick={() => window.print()}>
-              Baixar PDF
-            </Button>
-          </div>
-          <ContractPreview html={renderedBody} />
-          <GuestList hash={hash} />
+      <div className="mx-auto max-w-3xl px-4 py-12">
+        <div className="mb-6 rounded-lg bg-green-50 p-4 text-center dark:bg-green-950/20">
+          <p className="font-semibold text-green-700 dark:text-green-400">Contrato assinado</p>
         </div>
-        <PrintableContract html={renderedBody} />
-      </>
+        <ContractPreview html={renderedBody} />
+        <GuestList hash={hash} />
+      </div>
     )
   }
 
@@ -201,42 +214,141 @@ export function ClientPortal({ hash }: Props) {
         </div>
 
         <div className="flex flex-col gap-4">
-          {bodyVars.map((variable) => {
-            const editable = isEditable(variable)
-            const inputProps = isDefaultVariable(variable)
-              ? getDefaultInputProps(variable)
-              : getVariableInputProps(inputValue(variable), variableTypes[variable])
+          {editableVars.map((variable) => {
+            const inputProps = getDefaultInputProps(variable)
             return (
               <div key={variable} className="flex flex-col gap-1.5">
-                <Label htmlFor={`var-${variable}`}>{labelFor(variable)}</Label>
+                <Label htmlFor={`var-${variable}`}>
+                  {labelFor(variable)}
+                  {(isChildrenCountVariable(variable) || isAdultsCountVariable(variable)) && ' *'}
+                </Label>
                 <Input
                   id={`var-${variable}`}
                   {...inputProps}
+                  required={isChildrenCountVariable(variable) || isAdultsCountVariable(variable)}
                   placeholder={labelFor(variable)}
                   value={inputValue(variable)}
-                  disabled={!editable}
                   onChange={(e) =>
                     setFieldValues((prev) => ({ ...prev, [variable]: e.target.value }))
                   }
                 />
+                {isAdultsCountVariable(variable) && showChildrenError && adultsInvalid && (
+                  <p className="text-xs text-red-700">Informe a quantidade de adultos (0 ou mais).</p>
+                )}
+                {isChildrenCountVariable(variable) && showChildrenError && childrenInvalid && (
+                  <p className="text-xs text-red-700">Informe a quantidade de crianças (mínimo 1).</p>
+                )}
+                {isChildrenCountVariable(variable) && Number(inputValue(variable)) > 10 && (
+                  <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-400">
+                    Atenção: se comparecerem menos crianças do que a quantidade informada, o valor dos
+                    passaportes não será reembolsado.
+                  </p>
+                )}
               </div>
             )
           })}
 
+          {participantsTooMany && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-400">
+              A soma de adultos e crianças não pode ultrapassar {MAX_PARTICIPANTS} pessoas. Atualmente são{' '}
+              {participantsTotal}.
+            </p>
+          )}
+
+          <div className="flex flex-col gap-4 rounded-lg border p-4">
+            <div>
+              <p className="text-sm font-semibold">Forma de pagamento *</p>
+              <p className="text-muted-foreground text-xs">Escolha uma das opções:</p>
+            </div>
+            <RadioGroup
+              value={paymentChoice.plan}
+              onValueChange={(plan) => setPaymentDraft({ ...paymentChoice, plan: String(plan) })}
+            >
+              {PAYMENT_PLANS.map((plan) => (
+                <div key={plan.value} className="flex items-start gap-3">
+                  <RadioGroupItem value={plan.value} id={`plan-${plan.value}`} className="mt-1" />
+                  <Label htmlFor={`plan-${plan.value}`} className="flex flex-col items-start gap-0.5 font-normal">
+                    <span className="font-medium">
+                      Opção {plan.number} | {plan.title}
+                    </span>
+                    <span className="text-muted-foreground text-xs">{plan.description}</span>
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">Como deseja pagar?</p>
+              <RadioGroup
+                value={paymentChoice.method}
+                onValueChange={(method) =>
+                  setPaymentDraft({
+                    ...paymentChoice,
+                    method: String(method),
+                    installments: method === 'card' ? paymentChoice.installments : '',
+                  })
+                }
+              >
+                {PAYMENT_METHODS.map((method) => (
+                  <div key={method.value} className="flex items-center gap-3">
+                    <RadioGroupItem value={method.value} id={`method-${method.value}`} />
+                    <Label htmlFor={`method-${method.value}`} className="font-normal">
+                      {method.label}
+                    </Label>
+                  </div>
+                ))}
+              </RadioGroup>
+            </div>
+
+            {paymentChoice.method === 'card' && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium">Parcelamento no cartão</p>
+                <RadioGroup
+                  className="flex gap-4"
+                  value={paymentChoice.installments}
+                  onValueChange={(installments) =>
+                    setPaymentDraft({ ...paymentChoice, installments: String(installments) })
+                  }
+                >
+                  {CARD_INSTALLMENTS.map((n) => (
+                    <div key={n} className="flex items-center gap-2">
+                      <RadioGroupItem value={String(n)} id={`installments-${n}`} />
+                      <Label htmlFor={`installments-${n}`} className="font-normal">
+                        {n}x
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+              </div>
+            )}
+
+            {showPaymentError && paymentError && <p className="text-xs text-red-700">{paymentError}</p>}
+          </div>
+
           <Button
             className="mt-2"
             onClick={() => {
-              saveMutation.mutate(
-                Object.fromEntries(
+              if (childrenInvalid || adultsInvalid) {
+                setShowChildrenError(true)
+                return
+              }
+              if (participantsTooMany) return
+              if (paymentError) {
+                setShowPaymentError(true)
+                return
+              }
+              saveMutation.mutate({
+                values: Object.fromEntries(
                   editableVars
                     .map((v) => [v, inputValue(v).trim()] as const)
                     .filter(([, value]) => value !== ''),
                 ),
-              )
+                payment: paymentPayload,
+              })
             }}
             disabled={saveMutation.isPending}
           >
-            {saveMutation.isPending ? 'Salvando...' : 'Continuar'}
+            {saveMutation.isPending ? 'Enviando...' : 'Enviar respostas'}
           </Button>
           {saveMutation.error && (
             <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -249,31 +361,27 @@ export function ClientPortal({ hash }: Props) {
   }
 
   if (step === 2) {
-    const renderedBody = renderContractBody(contract.body, { ...mergedValues, ...fieldValues }, variableTypes, {
-      highlightMissing: true,
-    })
-
     return (
-      <div className="mx-auto max-w-3xl px-4 py-12">
+      <div className="mx-auto max-w-xl px-4 py-12">
         <div className="mb-8">
           <div className="text-muted-foreground mb-2 text-xs">Passo {stepNumber(2)} de {totalSteps}</div>
-          <h1 className="text-xl font-bold">Revise seu contrato</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Leia o contrato antes de prosseguir.
+          <h1 className="text-xl font-bold">Respostas enviadas</h1>
+        </div>
+
+        <div className="mb-6 rounded-lg bg-green-50 p-4 text-center dark:bg-green-950/20">
+          <p className="text-sm font-medium text-green-700 dark:text-green-400">
+            Recebemos as suas respostas.
+          </p>
+          <p className="text-muted-foreground mt-1 text-xs">
+            Em caso de dúvidas, entre em contato com o Divercity Park.
           </p>
         </div>
 
-        <div className="mb-6 rounded-lg border p-6">
-          <ContractPreview html={renderedBody} />
-        </div>
-
         <div className="flex gap-3">
-          {hasEditable && (
-            <Button variant="outline" onClick={() => setStepOverride(1)}>
-              Voltar
-            </Button>
-          )}
-          <Button onClick={() => setStepOverride(3)}>Continuar</Button>
+          <Button variant="outline" onClick={() => setStepOverride(1)}>
+            Editar respostas
+          </Button>
+          {DIGITAL_SIGNATURE_ENABLED && <Button onClick={() => setStepOverride(3)}>Continuar</Button>}
         </div>
       </div>
     )
@@ -303,44 +411,6 @@ export function ClientPortal({ hash }: Props) {
           </p>
         </div>
       </div>
-    )
-  }
-
-  if (!DIGITAL_SIGNATURE_ENABLED) {
-    const printableBody = renderContractBody(contract.body, mergedValues, variableTypes, {
-      highlightMissing: false,
-    })
-
-    return (
-      <>
-        <div className="mx-auto max-w-xl px-4 py-12 print:hidden">
-          <div className="mb-8">
-            <div className="text-muted-foreground mb-2 text-xs">Passo {stepNumber(3)} de {totalSteps}</div>
-            <h1 className="text-xl font-bold">Baixar contrato</h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Seus dados foram salvos. Baixe o PDF do contrato preenchido.
-            </p>
-          </div>
-
-          <div className="mb-6 rounded-lg border p-6">
-            <p className="text-sm font-medium">Assinatura digital ainda não disponível</p>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Por enquanto, você pode baixar o contrato preenchido em PDF. Na janela que abrir,
-              escolha &quot;Salvar como PDF&quot;.
-            </p>
-          </div>
-
-          <div className="flex gap-3">
-            <Button variant="outline" onClick={() => setStepOverride(2)}>
-              Voltar
-            </Button>
-            <Button onClick={() => window.print()} className="flex-1">
-              Baixar PDF
-            </Button>
-          </div>
-        </div>
-        <PrintableContract html={printableBody} />
-      </>
     )
   }
 

@@ -5,25 +5,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { BanIcon, Trash2Icon } from 'lucide-react'
 import { Skeleton } from '@/components/admin/ui/skeleton'
-import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/admin/ui/tabs'
 import { PartyForm } from '../PartyForm'
+import { PartyStatusSelect } from '@/components/admin/status-selects'
 import type { PartyFormData } from '../PartyForm'
 import { PartyContractTab } from './PartyContractTab'
-import type { Party, PartyStatus } from '@/types/parties'
-
-const STATUS_LABELS: Record<PartyStatus, string> = {
-  pending: 'Pendente',
-  confirmed: 'Confirmada',
-  cancelled: 'Cancelada',
-}
-
-const STATUS_VARIANT: Record<PartyStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  pending: 'outline',
-  confirmed: 'default',
-  cancelled: 'destructive',
-}
+import type { Party } from '@/types/parties'
 
 export default function EditPartyPage() {
   const { id } = useParams<{ id: string }>()
@@ -102,7 +90,7 @@ export default function EditPartyPage() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold">Festa — {party?.customer?.name}</h1>
             {party?.status && (
-              <Badge variant={STATUS_VARIANT[party.status]}>{STATUS_LABELS[party.status]}</Badge>
+              <PartyStatusSelect partyId={party.id} value={party.status} />
             )}
           </div>
           <p className="text-muted-foreground text-sm">

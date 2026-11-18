@@ -78,6 +78,14 @@ export interface Contract {
   docusignEnvelopeId?: string | null;
   value?: string | null;
   additionalInfo?: string | null;
+  entryAmount?: string | null;
+  entryDate?: string | null;
+  settlementAmount?: string | null;
+  settlementDate?: string | null;
+  paymentPlan?: string | null;
+  paymentMethod?: string | null;
+  cardInstallments?: number | null;
+  clientSubmittedAt?: string | null;
   paymentStatus: ContractPaymentStatus;
   clientFilledKeys: string[];
   sentAt?: string | null;

@@ -1,7 +1,9 @@
 'use client'
 
 import { DIGITAL_SIGNATURE_ENABLED } from '@/lib/digital-signature'
+import { ContractStatusSelect } from '@/components/admin/status-selects'
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -33,49 +35,37 @@ import {
 import type {
   Party,
   Contract,
-  ContractStatus,
   ContractPaymentStatus,
   ContractVariableType,
 } from '@/types/parties'
 import {
+  INTAKE_FIELDS,
   buildContractValues,
   buildDefaultValues,
   getDefaultVariableLabel,
   isDefaultVariable,
   isFreeVariable,
+  isGeneralVariable,
   CONTRACT_PAYMENT_STATUS_LABELS,
 } from '@/lib/contract-defaults'
 import { extractBodyVariables, getVariableInputProps, renderContractBody } from '@/lib/contract-render'
 import { ContractPreview } from '@/components/ui/contract-preview'
+import { getPartialPaymentErrors } from '@/lib/schemas/parties'
+import { CARD_INSTALLMENTS, PAYMENT_METHODS, PAYMENT_PLANS, buildPaymentChoiceValues } from '@/lib/payment-choice'
+import type { ContractTemplate } from '@/types/parties'
+import { PartialPaymentFields, type PartialPaymentValues } from '../PartialPaymentFields'
 
-const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
-  draft: 'Rascunho',
-  pending: 'Pendente',
-  in_review: 'Em revisão',
-  signed: 'Assinado',
-  completed: 'Concluído',
-  cancelled: 'Cancelado',
-}
-
-const CONTRACT_STATUS_VARIANT: Record<
-  ContractStatus,
-  'default' | 'secondary' | 'destructive' | 'outline'
-> = {
-  draft: 'outline',
-  pending: 'secondary',
-  in_review: 'secondary',
-  signed: 'default',
-  completed: 'default',
-  cancelled: 'destructive',
-}
-
-function handleGeneratePdf(contract: {
-  id: number
-  docusignEnvelopeId?: string | null
-}) {
+function handleGeneratePdf(
+  contract: {
+    id: number
+    docusignEnvelopeId?: string | null
+  },
+  refreshBeforePrint: () => void,
+) {
   if (DIGITAL_SIGNATURE_ENABLED && contract.docusignEnvelopeId) {
     window.open(`/api/admin/contracts/${contract.id}/pdf`, '_blank')
   } else {
+    refreshBeforePrint()
     window.print()
   }
 }
@@ -85,7 +75,6 @@ function VariablesEditor({
   variables,
   types,
   labels,
-  defaultValues,
   initialValues,
   onSaved,
 }: {
@@ -93,7 +82,6 @@ function VariablesEditor({
   variables: string[]
   types: Record<string, ContractVariableType>
   labels: Record<string, string>
-  defaultValues: Record<string, string>
   initialValues: Record<string, string>
   onSaved: () => void
 }) {
@@ -122,24 +110,13 @@ function VariablesEditor({
       <CardHeader>
         <CardTitle>Variáveis do Contrato</CardTitle>
         <CardDescription>
-          Preencha agora ou deixe para o cliente preencher pelo link.
+          Preencha as variáveis customizadas usadas no texto deste contrato.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
           {variables.map((variable) => {
             const label = labels[variable] || getDefaultVariableLabel(variable)
-            if (isDefaultVariable(variable) && !isFreeVariable(variable)) {
-              return (
-                <div key={variable} className="flex flex-col gap-1.5">
-                  <Label>{label}</Label>
-                  <Input value={defaultValues[variable] ?? ''} disabled readOnly />
-                  <p className="text-muted-foreground text-xs">
-                    Editado em Dados / Valor e pagamento
-                  </p>
-                </div>
-              )
-            }
             return (
               <div key={variable} className="flex flex-col gap-1.5">
                 <Label>{label}</Label>
@@ -197,7 +174,18 @@ function PaymentCard({
     contract.paymentStatus
   )
   const [additionalInfo, setAdditionalInfo] = useState(contract.additionalInfo ?? '')
-  const [errors, setErrors] = useState<{ value?: string; additionalInfo?: string }>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [paymentPlan, setPaymentPlan] = useState(contract.paymentPlan ?? '')
+  const [paymentMethod, setPaymentMethod] = useState(contract.paymentMethod ?? '')
+  const [cardInstallments, setCardInstallments] = useState(
+    contract.cardInstallments ? String(contract.cardInstallments) : ''
+  )
+  const [partial, setPartial] = useState<PartialPaymentValues>({
+    entryAmount: contract.entryAmount != null ? String(Number(contract.entryAmount)) : '',
+    entryDate: contract.entryDate ? String(contract.entryDate).slice(0, 10) : '',
+    settlementAmount: contract.settlementAmount != null ? String(Number(contract.settlementAmount)) : '',
+    settlementDate: contract.settlementDate ? String(contract.settlementDate).slice(0, 10) : '',
+  })
 
   const { data: quoteData, isError: quoteError } = useQuery<{ salonPrice: number }>({
     queryKey: ['party-budget-quote', 'salon_only', partyDate],
@@ -220,6 +208,13 @@ function PaymentCard({
       value: number | null
       paymentStatus: ContractPaymentStatus
       additionalInfo: string | null
+      entryAmount?: number | null
+      entryDate?: string | null
+      settlementAmount?: number | null
+      settlementDate?: string | null
+      paymentPlan?: string | null
+      paymentMethod?: string | null
+      cardInstallments?: number | null
     }) =>
       fetch(`/api/admin/contracts/${contract.id}/payment`, {
         method: 'PATCH',
@@ -263,14 +258,24 @@ function PaymentCard({
     if (paymentStatus === 'partial' && !additionalInfo.trim()) {
       next.additionalInfo = 'Descreva a negociação do pagamento parcial'
     }
-    setErrors(next)
-    if (Object.keys(next).length > 0) return
-
-    mutation.mutate({
+    const payload = {
       value: numeric,
       paymentStatus,
       additionalInfo: additionalInfo.trim() || null,
-    })
+      entryAmount: partial.entryAmount.trim() === '' ? null : Number(partial.entryAmount),
+      entryDate: partial.entryDate || null,
+      settlementAmount: partial.settlementAmount.trim() === '' ? null : Number(partial.settlementAmount),
+      settlementDate: partial.settlementDate || null,
+      paymentPlan: paymentPlan || null,
+      paymentMethod: paymentMethod || null,
+      cardInstallments: paymentMethod === 'card' && cardInstallments ? Number(cardInstallments) : null,
+    }
+    if (paymentMethod === 'card' && !cardInstallments) next.cardInstallments = 'Escolha o parcelamento'
+    Object.assign(next, getPartialPaymentErrors(payload))
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+
+    mutation.mutate(payload)
   }
 
   return (
@@ -347,6 +352,95 @@ function PaymentCard({
             <p className="text-destructive text-xs">{errors.additionalInfo}</p>
           )}
         </div>
+        <div className="flex flex-col gap-3 rounded-lg border p-4">
+          <p className="text-sm font-medium">Forma de pagamento escolhida</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="payment-plan">Opção</Label>
+              <Select
+                value={paymentPlan}
+                onValueChange={(v) => setPaymentPlan(v ?? '')}
+                disabled={locked}
+              >
+                <SelectTrigger id="payment-plan" className="w-full">
+                  <SelectValue placeholder="Não escolhida">
+                    {(() => {
+                      const plan = PAYMENT_PLANS.find((p) => p.value === paymentPlan)
+                      return plan ? `Opção ${plan.number} | ${plan.title}` : null
+                    })()}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {PAYMENT_PLANS.map((plan) => (
+                    <SelectItem key={plan.value} value={plan.value}>
+                      Opção {plan.number} | {plan.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="payment-method">Pagamento</Label>
+              <Select
+                value={paymentMethod}
+                onValueChange={(v) => {
+                  setPaymentMethod(v ?? '')
+                  if (v !== 'card') setCardInstallments('')
+                }}
+                disabled={locked}
+              >
+                <SelectTrigger id="payment-method" className="w-full">
+                  <SelectValue placeholder="Não escolhido">
+                    {PAYMENT_METHODS.find((m) => m.value === paymentMethod)?.label ?? null}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {PAYMENT_METHODS.map((m) => (
+                    <SelectItem key={m.value} value={m.value}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {paymentMethod === 'card' && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="payment-installments">Parcelas</Label>
+                <Select
+                  value={cardInstallments}
+                  onValueChange={(v) => setCardInstallments(v ?? '')}
+                  disabled={locked}
+                >
+                  <SelectTrigger id="payment-installments" className="w-full">
+                    <SelectValue placeholder="Parcelas">
+                      {cardInstallments ? `${cardInstallments}x` : null}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CARD_INSTALLMENTS.map((n) => (
+                      <SelectItem key={n} value={String(n)}>
+                        {n}x
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.cardInstallments && (
+                  <p className="text-destructive text-xs">{errors.cardInstallments}</p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+        {paymentStatus === 'partial' && (
+          <PartialPaymentFields
+            idPrefix="payment"
+            values={partial}
+            onChange={setPartial}
+            errors={errors}
+            disabled={locked}
+            contractValue={valueInput.trim() === '' || !Number.isFinite(Number(valueInput)) ? null : Number(valueInput)}
+          />
+        )}
         <Button
           type="button"
           className="w-fit"
@@ -360,8 +454,124 @@ function PaymentCard({
   )
 }
 
+function ClientAnswersCard({
+  party,
+  contract,
+  partyId,
+  locked,
+}: {
+  party: Party
+  contract: Contract
+  partyId: string
+  locked: boolean
+}) {
+  const queryClient = useQueryClient()
+  const [templateId, setTemplateId] = useState(String(party.contractTemplateId))
+
+  const { data: templatesData } = useQuery<{ data: ContractTemplate[] }>({
+    queryKey: ['admin', 'contract-templates', 'all'],
+    queryFn: () => fetch('/api/admin/contract-templates?perPage=100').then((r) => r.json()),
+  })
+  const templates = templatesData?.data ?? []
+
+  const answers = buildDefaultValues(
+    party as unknown as Parameters<typeof buildDefaultValues>[0],
+    contract.value
+  )
+  const paymentAnswer = buildPaymentChoiceValues(contract).contrato_forma_pagamento
+
+  const applyMutation = useMutation({
+    mutationFn: () =>
+      fetch(`/api/admin/contracts/${contract.id}/apply-template`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ templateId: Number(templateId) }),
+      }).then(async (r) => ({ ok: r.ok, body: await r.json() })),
+    onSuccess: ({ ok, body }) => {
+      if (ok) {
+        toast.success('Modelo aplicado ao contrato')
+        queryClient.invalidateQueries({ queryKey: ['admin', 'parties', partyId] })
+        queryClient.invalidateQueries({ queryKey: ['admin', 'parties'] })
+      } else {
+        toast.error(typeof body?.error === 'string' ? body.error : 'Erro ao aplicar modelo')
+      }
+    },
+    onError: () => toast.error('Erro ao aplicar modelo'),
+  })
+
+  const items = [
+    ...INTAKE_FIELDS.map((key) => ({ key, label: getDefaultVariableLabel(key), value: answers[key] ?? '' })),
+    { key: 'forma_pagamento', label: 'Forma de pagamento', value: paymentAnswer },
+  ]
+  const currentTemplateId = String(party.contractTemplateId)
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle>Respostas do cliente</CardTitle>
+            <CardDescription>
+              Dados enviados pelo cliente no link. Com base neles, escolha o modelo do contrato.
+            </CardDescription>
+          </div>
+          <Badge variant={contract.clientSubmittedAt ? 'default' : 'outline'}>
+            {contract.clientSubmittedAt
+              ? `Respondido em ${new Date(contract.clientSubmittedAt).toLocaleString('pt-BR')}`
+              : 'Aguardando respostas'}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item) => (
+            <div key={item.key} className="flex flex-col gap-1">
+              <dt className="text-muted-foreground text-xs">{item.label}</dt>
+              <dd className="text-sm font-medium break-words">{item.value || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <Label htmlFor="contract-template">Modelo do contrato</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={templateId} onValueChange={(v) => v && setTemplateId(v)} disabled={locked}>
+              <SelectTrigger id="contract-template" className="w-full sm:w-80">
+                <SelectValue>
+                  {templates.find((t) => String(t.id) === templateId)?.name ??
+                    party.contractTemplate?.name ??
+                    null}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {templates.map((t) => (
+                  <SelectItem key={t.id} value={String(t.id)}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              disabled={locked || applyMutation.isPending || templateId === currentTemplateId}
+              onClick={() => applyMutation.mutate()}
+            >
+              {applyMutation.isPending ? 'Aplicando...' : 'Aplicar modelo'}
+            </Button>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Ao aplicar, o texto do contrato passa a ser o do modelo escolhido. Os valores já preenchidos nas
+            variáveis customizadas são mantidos.
+          </p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function PartyContractTab({ partyId }: { partyId: string }) {
   const queryClient = useQueryClient()
+  const [, setRenderTick] = useState(0)
 
   const { data: party, isLoading } = useQuery<Party>({
     queryKey: ['admin', 'parties', partyId],
@@ -463,7 +673,8 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
     : (partyWithTemplate?.contractTemplate?.body ?? contract.body)
 
   const defaultValues = buildDefaultValues(
-    party as unknown as Parameters<typeof buildDefaultValues>[0]
+    party as unknown as Parameters<typeof buildDefaultValues>[0],
+    contract.value
   )
   const userValues = contract.fieldValues as Record<string, string>
   const mergedValues = {
@@ -472,7 +683,9 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
     ...buildContractValues(contract),
   }
 
-  const allVars = extractBodyVariables(bodyToRender)
+  const allVars = extractBodyVariables(bodyToRender).filter(
+    (v) => !isGeneralVariable(v) && (!isDefaultVariable(v) || isFreeVariable(v))
+  )
 
   const variableTypes = partyWithTemplate?.contractTemplate?.variableTypes ?? {}
   const renderedBody = renderContractBody(bodyToRender, mergedValues, variableTypes, {
@@ -493,9 +706,7 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
       <div className="flex flex-col gap-6 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Badge variant={CONTRACT_STATUS_VARIANT[contract.status]}>
-              {CONTRACT_STATUS_LABELS[contract.status]}
-            </Badge>
+            <ContractStatusSelect contractId={contract.id} value={contract.status} />
             {contract.sentAt && (
               <span className="text-muted-foreground text-xs">
                 Enviado em {new Date(contract.sentAt).toLocaleString('pt-BR')}
@@ -546,13 +757,23 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleGeneratePdf(contract)}
+              onClick={() =>
+                handleGeneratePdf(contract, () => flushSync(() => setRenderTick((t) => t + 1)))
+              }
             >
               <PrinterIcon className="size-4" />
               Gerar PDF
             </Button>
           </div>
         </div>
+
+        <ClientAnswersCard
+          key={`${contract.id}-${party!.contractTemplateId}`}
+          party={party!}
+          contract={contract}
+          partyId={partyId}
+          locked={isLocked}
+        />
 
         <PaymentCard
           key={`${contract.id}-${contract.paymentStatus}-${contract.value}-${contract.additionalInfo}`}
@@ -568,7 +789,6 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
             contractId={contract.id}
             variables={allVars}
             types={variableTypes}
-            defaultValues={mergedValues}
             labels={partyWithTemplate?.contractTemplate?.variableLabels ?? {}}
             initialValues={contract.fieldValues as Record<string, string>}
             onSaved={() =>

@@ -6,7 +6,7 @@ import Underline from '@tiptap/extension-underline'
 import TextAlign from '@tiptap/extension-text-align'
 import Color from '@tiptap/extension-color'
 import { TextStyle } from '@tiptap/extension-text-style'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   BoldIcon,
   ItalicIcon,
@@ -85,6 +85,12 @@ export function TipTapEditor({ content, onChange, onInsertVariable }: Props) {
     },
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
   })
+
+  useEffect(() => {
+    if (editor && content !== editor.getHTML()) {
+      editor.commands.setContent(content, { emitUpdate: false })
+    }
+  }, [editor, content])
 
   if (!editor) return null
 

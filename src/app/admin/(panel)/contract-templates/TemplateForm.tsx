@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
+import { Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/admin/ui/alert'
 import { Badge } from '@/components/admin/ui/badge'
@@ -21,7 +22,7 @@ import { CONTRACT_VARIABLE_TYPE_LABELS, extractBodyVariables } from '@/lib/contr
 import type { ContractVariableType } from '@/types/parties'
 
 type VariableItem = { key: string; variable: string; label: string }
-type ContractVariables = { cliente: VariableItem[]; festa: VariableItem[]; contrato: VariableItem[] }
+type ContractVariables = { gerais: VariableItem[]; cliente: VariableItem[]; festa: VariableItem[]; contrato: VariableItem[] }
 
 type Props = {
   title: string
@@ -33,7 +34,7 @@ type Props = {
 
 export function TemplateForm({ title, description, defaultValues, onSubmit, isLoading }: Props) {
   const [name, setName] = useState(defaultValues?.name ?? '')
-  const [body, setBody] = useState(defaultValues?.body ?? '')
+  const [body, setBody] = useState(() => (defaultValues?.body ?? '').replace(/\{\{\s*today_date\s*\}\}/g, '{{today}}'))
   const [isDefault, setIsDefault] = useState(defaultValues?.isDefault ?? false)
   const [variableTypes, setVariableTypes] = useState<Record<string, ContractVariableType>>(
     defaultValues?.variableTypes ?? {}
@@ -44,9 +45,9 @@ export function TemplateForm({ title, description, defaultValues, onSubmit, isLo
   const [errors, setErrors] = useState<{ name?: string; body?: string }>({})
 
   const { data: contractVars, isLoading: varsLoading } = useQuery<ContractVariables>({
-    queryKey: ['admin', 'contract-variables'],
+    queryKey: ['admin', 'contract-variables', 'v3'],
     queryFn: () => fetch('/api/admin/contract-variables').then(r => r.json()),
-    staleTime: Infinity,
+    staleTime: 5 * 60 * 1000,
   })
 
   const allDetected = extractBodyVariables(body)
@@ -66,11 +67,25 @@ export function TemplateForm({ title, description, defaultValues, onSubmit, isLo
       customVariables.map(v => [v, variableTypes[v] ?? 'text'] as const)
     )
     const usedLabels = Object.fromEntries(
-      allDetected
+      customVariables
         .map(v => [v, (variableLabels[v] ?? '').trim()] as const)
         .filter(([, label]) => label !== '')
     )
-    onSubmit({ name: name.trim(), body, isDefault, variableTypes: usedTypes, variableLabels: usedLabels })
+    onSubmit({
+      name: name.trim(),
+      body,
+      isDefault,
+      variableTypes: usedTypes,
+      variableLabels: usedLabels,
+    })
+  }
+
+  function removeVariable(variable: string) {
+    const pattern = new RegExp(`\\{\\{\\s*${variable}\\s*\\}\\}`, 'g')
+    setBody(prev => prev.replace(pattern, ''))
+    setVariableTypes(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== variable)))
+    setVariableLabels(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== variable)))
+    toast.success(`{{${variable}}} removida do modelo`)
   }
 
   function copyVariable(variable: string) {
@@ -138,12 +153,14 @@ export function TemplateForm({ title, description, defaultValues, onSubmit, isLo
                   </div>
                 </div>
               ) : contractVars ? (
-                <Tabs defaultValue="cliente">
+                <Tabs defaultValue="gerais">
                   <TabsList className="mb-3">
+                    <TabsTrigger value="gerais">Gerais</TabsTrigger>
                     <TabsTrigger value="cliente">Cliente</TabsTrigger>
                     <TabsTrigger value="festa">Festa</TabsTrigger>
                     <TabsTrigger value="contrato">Contrato</TabsTrigger>
                   </TabsList>
+                  <TabsContent value="gerais">{renderVariables(contractVars.gerais ?? [])}</TabsContent>
                   <TabsContent value="cliente">{renderVariables(contractVars.cliente)}</TabsContent>
                   <TabsContent value="festa">{renderVariables(contractVars.festa)}</TabsContent>
                   <TabsContent value="contrato">{renderVariables(contractVars.contrato ?? [])}</TabsContent>
@@ -163,16 +180,14 @@ export function TemplateForm({ title, description, defaultValues, onSubmit, isLo
               {errors.body && <FieldError>{errors.body}</FieldError>}
             </Field>
 
-            {allDetected.length > 0 && (
+            {customVariables.length > 0 && (
               <Alert>
                 <AlertTitle>
-                  Rótulos dos campos ({allDetected.length}) — exibidos no formulário de preenchimento.
-                  {customVariables.length > 0 && ` ${customVariables.length} extra(s) serão preenchidas manualmente.`}
+                  Variáveis customizadas ({customVariables.length}) — rótulo e tipo exibidos no formulário de preenchimento.
                 </AlertTitle>
                 <AlertDescription>
                   <div className="mt-2 flex flex-col gap-3">
-                    {allDetected.map(v => {
-                      const isCustom = !isDefaultVariable(v)
+                    {customVariables.map(v => {
                       return (
                         <div key={v} className="flex flex-col gap-2 sm:flex-row sm:items-center">
                           <button
@@ -192,25 +207,34 @@ export function TemplateForm({ title, description, defaultValues, onSubmit, isLo
                             maxLength={80}
                             aria-label={`Rótulo de ${v}`}
                           />
-                          {isCustom && (
-                            <Select
-                              value={variableTypes[v] ?? 'text'}
-                              onValueChange={t =>
-                                t && setVariableTypes(prev => ({ ...prev, [v]: t as ContractVariableType }))
-                              }
-                            >
-                              <SelectTrigger size="sm" className="w-32 shrink-0" aria-label={`Tipo de ${v}`}>
-                                <SelectValue>{CONTRACT_VARIABLE_TYPE_LABELS[variableTypes[v] ?? 'text']}</SelectValue>
-                              </SelectTrigger>
-                              <SelectContent>
-                                {(Object.keys(CONTRACT_VARIABLE_TYPE_LABELS) as ContractVariableType[]).map(t => (
-                                  <SelectItem key={t} value={t}>
-                                    {CONTRACT_VARIABLE_TYPE_LABELS[t]}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
+                          <Select
+                            value={variableTypes[v] ?? 'text'}
+                            onValueChange={t =>
+                              t && setVariableTypes(prev => ({ ...prev, [v]: t as ContractVariableType }))
+                            }
+                          >
+                            <SelectTrigger size="sm" className="w-32 shrink-0" aria-label={`Tipo de ${v}`}>
+                              <SelectValue>{CONTRACT_VARIABLE_TYPE_LABELS[variableTypes[v] ?? 'text']}</SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {(Object.keys(CONTRACT_VARIABLE_TYPE_LABELS) as ContractVariableType[]).map(t => (
+                                <SelectItem key={t} value={t}>
+                                  {CONTRACT_VARIABLE_TYPE_LABELS[t]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="shrink-0"
+                            title="Remover variável do modelo"
+                            aria-label={`Remover ${v}`}
+                            onClick={() => removeVariable(v)}
+                          >
+                            <Trash2Icon className="text-destructive size-4" />
+                          </Button>
                         </div>
                       )
                     })}

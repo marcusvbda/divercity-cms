@@ -191,6 +191,14 @@ model Contract {
   docusignEnvelopeId  String?
   value               Decimal?       @db.Decimal(10, 2)
   additionalInfo      String?
+  entryAmount         Decimal?       @db.Decimal(10, 2)
+  entryDate           DateTime?      @db.Date
+  settlementAmount    Decimal?       @db.Decimal(10, 2)
+  settlementDate      DateTime?      @db.Date
+  paymentPlan         String?
+  paymentMethod       String?
+  cardInstallments    Int?
+  clientSubmittedAt   DateTime?
   paymentStatus       ContractPaymentStatus @default(unpaid)
   clientFilledKeys    String[]       @default([])
   sentAt              DateTime?

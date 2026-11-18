@@ -57,9 +57,16 @@ export async function getServicePricing(date: Date): Promise<ServicePricing> {
   };
 }
 
-export async function isSlotAvailable(date: Date, dateEnd: Date): Promise<boolean> {
+export async function isSlotAvailable(
+  date: Date,
+  dateEnd: Date,
+  excludePartyId?: number,
+): Promise<boolean> {
   const blockingParties = await prisma.party.findMany({
-    where: { status: { not: "cancelled" } },
+    where: {
+      status: { not: "cancelled" },
+      ...(excludePartyId !== undefined ? { id: { not: excludePartyId } } : {}),
+    },
     select: { date: true, dateEnd: true },
   });
 

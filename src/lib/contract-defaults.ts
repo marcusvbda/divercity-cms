@@ -1,3 +1,7 @@
+import { buildPaymentChoiceValues, getPaymentChoiceLabel } from '@/lib/payment-choice'
+
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
 const BLOCKED_KEYS = new Set([
   // ids
   'id',
@@ -19,11 +23,19 @@ export function camelToSnake(str: string): string {
   return str.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)
 }
 
+const MONEY_KEYS = new Set([
+  'salonPrice', 'passportPackagePrice', 'passportSinglePrice', 'totalPrice',
+])
+
 function formatValue(key: string, value: unknown): string {
   if (value == null) return ''
+  if (MONEY_KEYS.has(key)) {
+    const amount = Number(String(value))
+    if (Number.isFinite(amount)) return BRL.format(amount)
+  }
   if (DATE_KEYS.has(key) && (value instanceof Date || typeof value === 'string')) {
     try {
-      return new Date(value as string).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+      return new Date(value as string).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
     } catch { /* fall through */ }
   }
   return String(value)
@@ -61,10 +73,71 @@ export function getCustomerField(variable: string): CustomerFieldName | null {
     : null
 }
 
+export const CLIENT_EDITABLE_PARTY_VARIABLES = [
+  'festa_date',
+  'festa_starttime',
+  'festa_endtime',
+  'festa_children_count',
+  'festa_childrenCount',
+  'festa_adults_count',
+  'festa_adultsCount',
+] as const
+
+export function isAdultsCountVariable(variable: string): boolean {
+  return variable === 'festa_adults_count' || variable === 'festa_adultsCount'
+}
+
+export const MAX_PARTICIPANTS = 50
+
+export const INTAKE_FIELDS = [
+  'cliente_name',
+  'cliente_rg',
+  'cliente_cpf',
+  'cliente_endereco',
+  'cliente_numero',
+  'cliente_complemento',
+  'cliente_bairro',
+  'cliente_cep',
+  'cliente_cidade',
+  'cliente_estado',
+  'cliente_phone',
+  'cliente_email',
+  'festa_date',
+  'festa_starttime',
+  'festa_endtime',
+  'festa_children_count',
+  'festa_adults_count',
+]
+
+export function isChildrenCountVariable(variable: string): boolean {
+  return variable === 'festa_children_count' || variable === 'festa_childrenCount'
+}
+
+export function isClientEditablePartyVariable(variable: string): boolean {
+  return (CLIENT_EDITABLE_PARTY_VARIABLES as readonly string[]).includes(variable)
+}
+
+export function utcDateInput(value: unknown): string {
+  const d = new Date(value as string)
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10)
+}
+
+export function utcTimeInput(value: unknown): string {
+  if (value == null || value === '') return ''
+  const d = new Date(value as string)
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(11, 16)
+}
+
+export function isoDateToBr(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso
+}
+
 const PARTY_FIELD_NAMES = [
   'date', 'dateEnd', 'status', 'childrenCount', 'adultsCount', 'totalParticipants',
   'paymentOption', 'salonPrice', 'passportPackagePrice', 'passportSinglePrice',
   'passportSingleCount', 'totalPrice', 'termsAcceptedAt',
+  'starttime', 'endtime',
 ]
 const PARTY_VARIABLES = new Set(
   PARTY_FIELD_NAMES.flatMap((name) => [`festa_${name}`, `festa_${camelToSnake(name)}`]),
@@ -76,7 +149,7 @@ export function isFreeVariable(key: string): boolean {
   return false
 }
 
-export function buildDefaultValues(party: PartyLike): Record<string, string> {
+export function buildDefaultValues(party: PartyLike, contractValue?: unknown): Record<string, string> {
   const result: Record<string, string> = {}
 
   for (const [key, value] of Object.entries(party.customer)) {
@@ -93,17 +166,42 @@ export function buildDefaultValues(party: PartyLike): Record<string, string> {
 
   for (const [key, value] of Object.entries(party)) {
     if (BLOCKED_KEYS.has(key)) continue
-    if (value == null || value === '' || typeof value === 'object') continue
+    const isDecimal = typeof value === 'object' && value !== null && 'toFixed' in value
+    if (value == null || value === '' || (typeof value === 'object' && !(value instanceof Date) && !isDecimal)) continue
     const formatted = formatValue(key, value)
     result[`festa_${camelToSnake(key)}`] = formatted
     result[`festa_${key}`] = formatted
   }
 
+  if (!result.festa_totalPrice && contractValue != null && contractValue !== '') {
+    const amount = Number(String(contractValue))
+    if (Number.isFinite(amount)) {
+      result.festa_totalPrice = BRL.format(amount)
+      result.festa_total_price = result.festa_totalPrice
+    }
+  }
+
+  const startTime = utcTimeInput(party.date)
+  if (startTime) result.festa_starttime = startTime
+  const endTime = utcTimeInput(party.dateEnd)
+  if (endTime) result.festa_endtime = endTime
+
   return result
 }
 
+const GENERAL_VARIABLES = new Set(['today', 'time', 'today_date', 'contrato_data'])
+
+export function isGeneralVariable(key: string): boolean {
+  return GENERAL_VARIABLES.has(key)
+}
+
 export function isDefaultVariable(key: string): boolean {
-  return key.startsWith('cliente_') || key.startsWith('festa_') || key.startsWith('contrato_') || key === 'today_date'
+  return (
+    key.startsWith('cliente_') ||
+    key.startsWith('festa_') ||
+    key.startsWith('contrato_') ||
+    GENERAL_VARIABLES.has(key)
+  )
 }
 
 export const CONTRACT_PAYMENT_STATUS_LABELS: Record<'unpaid' | 'partial' | 'paid', string> = {
@@ -116,12 +214,30 @@ type ContractLike = {
   value?: { toString(): string } | string | number | null
   paymentStatus?: 'unpaid' | 'partial' | 'paid' | null
   additionalInfo?: string | null
+  entryAmount?: { toString(): string } | string | number | null
+  entryDate?: Date | string | null
+  settlementAmount?: { toString(): string } | string | number | null
+  settlementDate?: Date | string | null
+  paymentPlan?: string | null
+  paymentMethod?: string | null
+  cardInstallments?: number | null
 }
 
-const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+function formatBrl(value: unknown): string {
+  if (value == null || value === '') return ''
+  const amount = Number(String(value))
+  return Number.isFinite(amount) ? BRL.format(amount) : ''
+}
 
-function formatToday(): string {
-  return new Date().toLocaleDateString('pt-BR', {
+function formatUtcDate(value: unknown): string {
+  if (value == null || value === '') return ''
+  const d = new Date(value as string)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+}
+
+
+function formatToday(now: Date): string {
+  return now.toLocaleDateString('pt-BR', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -129,12 +245,27 @@ function formatToday(): string {
   })
 }
 
-export function buildContractValues(contract: ContractLike): Record<string, string> {
+function formatNowTime(now: Date): string {
+  return now.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  })
+}
+
+export function buildContractValues(contract: ContractLike, now: Date = new Date()): Record<string, string> {
   const amount = contract.value == null ? NaN : Number(String(contract.value))
-  const today = formatToday()
+  const today = formatToday(now)
   return {
+    today,
+    time: formatNowTime(now),
     contrato_data: today,
     today_date: today,
+    ...buildPaymentChoiceValues(contract),
+    contrato_entrada_valor: contract.paymentStatus === 'partial' ? formatBrl(contract.entryAmount) : '',
+    contrato_entrada_data: contract.paymentStatus === 'partial' ? formatUtcDate(contract.entryDate) : '',
+    contrato_quitacao_valor: contract.paymentStatus === 'partial' ? formatBrl(contract.settlementAmount) : '',
+    contrato_quitacao_data: contract.paymentStatus === 'partial' ? formatUtcDate(contract.settlementDate) : '',
     contrato_valor: Number.isFinite(amount) ? BRL.format(amount) : '',
     contrato_status_pagamento: contract.paymentStatus
       ? CONTRACT_PAYMENT_STATUS_LABELS[contract.paymentStatus]
@@ -190,15 +321,21 @@ const DEFAULT_VARIABLE_LABELS: Record<string, string> = {
   festa_totalPrice: 'Valor total',
   festa_terms_accepted_at: 'Termos aceitos em',
   festa_termsAcceptedAt: 'Termos aceitos em',
+  today: 'Data atual',
+  time: 'Hora atual',
   contrato_data: 'Data do contrato',
   today_date: 'Data do contrato',
   contrato_valor: 'Valor do contrato',
+  contrato_entrada_valor: 'Valor da entrada',
+  contrato_entrada_data: 'Data da entrada',
+  contrato_quitacao_valor: 'Valor da quitação',
+  contrato_quitacao_data: 'Data da quitação',
   contrato_status_pagamento: 'Status de pagamento',
   contrato_informacoes_adicionais: 'Informações adicionais',
 }
 
 export function getDefaultVariableLabel(key: string): string {
-  const known = DEFAULT_VARIABLE_LABELS[key]
+  const known = DEFAULT_VARIABLE_LABELS[key] ?? getPaymentChoiceLabel(key)
   if (known) return known
   const bare = key.replace(/^(cliente|festa|contrato)_/, '').replace(/_/g, ' ').trim()
   if (!bare) return key

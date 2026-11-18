@@ -31,7 +31,7 @@ export default function EditTemplatePage() {
         toast.success('Modelo atualizado')
         router.push('/admin/contract-templates')
       } else {
-        toast.error('Erro ao atualizar modelo')
+        toast.error(typeof result.error === 'string' ? result.error : 'Erro ao atualizar modelo')
       }
     },
     onError: () => toast.error('Erro ao atualizar modelo'),

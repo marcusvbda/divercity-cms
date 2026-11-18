@@ -26,6 +26,8 @@ import {
 } from '@/components/admin/ui/select'
 import { CONTRACT_PAYMENT_STATUS_LABELS } from '@/lib/contract-defaults'
 import { extractBodyVariables } from '@/lib/contract-render'
+import { getPartialPaymentErrors } from '@/lib/schemas/parties'
+import { PartialPaymentFields, type PartialPaymentValues } from './PartialPaymentFields'
 import type { Customer, ContractTemplate, ContractPaymentStatus, Party } from '@/types/parties'
 
 export type PartyFormData = {
@@ -37,6 +39,10 @@ export type PartyFormData = {
     value: number
     paymentStatus: ContractPaymentStatus
     additionalInfo: string | null
+    entryAmount: number | null
+    entryDate: string | null
+    settlementAmount: number | null
+    settlementDate: string | null
   }
 }
 
@@ -87,6 +93,18 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
   const [valueEdited, setValueEdited] = useState(false)
   const [paymentStatus, setPaymentStatus] = useState<ContractPaymentStatus>('unpaid')
   const [additionalInfo, setAdditionalInfo] = useState('')
+  const [partial, setPartial] = useState<PartialPaymentValues>({
+    entryAmount: '',
+    entryDate: '',
+    settlementAmount: '',
+    settlementDate: '',
+  })
+  const partialPayload = {
+    entryAmount: partial.entryAmount.trim() === '' ? null : Number(partial.entryAmount),
+    entryDate: partial.entryDate || null,
+    settlementAmount: partial.settlementAmount.trim() === '' ? null : Number(partial.settlementAmount),
+    settlementDate: partial.settlementDate || null,
+  }
 
   const { data: searchData, isFetching: isSearching } = useQuery<{ data: Customer[] }>({
     queryKey: ['customer-search', customerSearch],
@@ -170,6 +188,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
       if (paymentStatus === 'partial' && !additionalInfo.trim()) {
         newErrors.additionalInfo = 'Descreva a negociação do pagamento parcial'
       }
+      Object.assign(newErrors, getPartialPaymentErrors({ paymentStatus, ...partialPayload }))
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -187,6 +206,9 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
           value: numericValue,
           paymentStatus,
           additionalInfo: additionalInfo.trim() || null,
+          ...(paymentStatus === 'partial'
+            ? partialPayload
+            : { entryAmount: null, entryDate: null, settlementAmount: null, settlementDate: null }),
         },
       }),
     })
@@ -452,6 +474,15 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
                 <p className="text-destructive text-xs">{errors.additionalInfo}</p>
               )}
             </div>
+            {paymentStatus === 'partial' && (
+              <PartialPaymentFields
+                idPrefix="contract"
+                values={partial}
+                onChange={setPartial}
+                errors={errors}
+                contractValue={valueInput.trim() === '' || !Number.isFinite(Number(valueInput)) ? null : Number(valueInput)}
+              />
+            )}
           </CardContent>
         </Card>
       )}

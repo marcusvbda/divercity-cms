@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ has
   const { party } = contract
   const { customer } = party
 
-  const defaultValues = buildDefaultValues(party as unknown as Parameters<typeof buildDefaultValues>[0])
+  const defaultValues = buildDefaultValues(party as unknown as Parameters<typeof buildDefaultValues>[0], contract.value)
   const userValues = contract.fieldValues as Record<string, string>
   const mergedValues = { ...defaultValues, ...userValues, ...buildContractValues(contract) }
 

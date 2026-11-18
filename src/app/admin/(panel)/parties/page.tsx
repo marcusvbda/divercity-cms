@@ -13,19 +13,8 @@ import { EventCalendar } from '@/components/admin/calendar/event-calendar'
 import type { CalendarEvent, CalendarEventColor } from '@/components/admin/calendar/calendar-types'
 import type { Party, PartyStatus, ContractStatus, ContractPaymentStatus } from '@/types/parties'
 import { CONTRACT_PAYMENT_STATUS_LABELS } from '@/lib/contract-defaults'
+import { ContractStatusSelect, PartyStatusSelect } from '@/components/admin/status-selects'
 import type { Column } from '@/components/admin/data-table'
-
-const STATUS_LABELS: Record<PartyStatus, string> = {
-  pending: 'Pendente',
-  confirmed: 'Confirmada',
-  cancelled: 'Cancelada',
-}
-
-const STATUS_VARIANT: Record<PartyStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  pending: 'outline',
-  confirmed: 'default',
-  cancelled: 'destructive',
-}
 
 const EVENT_COLOR: Record<PartyStatus, CalendarEventColor> = {
   pending: 'family',
@@ -47,24 +36,6 @@ function toCalendarEvent(party: Party): CalendarEvent {
     color: EVENT_COLOR[party.status],
     strikethrough: party.status === 'cancelled',
   }
-}
-
-const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
-  draft: 'Rascunho',
-  pending: 'Aguardando cliente',
-  in_review: 'Assinando…',
-  signed: 'Assinado',
-  completed: 'Concluído',
-  cancelled: 'Cancelado',
-}
-
-const CONTRACT_STATUS_VARIANT: Record<ContractStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  draft: 'outline',
-  pending: 'secondary',
-  in_review: 'secondary',
-  signed: 'default',
-  completed: 'default',
-  cancelled: 'destructive',
 }
 
 const PAYMENT_STATUS_VARIANT: Record<ContractPaymentStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
@@ -95,9 +66,7 @@ const columns: Column<Party>[] = [
     key: 'contract',
     header: 'Contrato',
     render: r => r.contract ? (
-      <Badge variant={CONTRACT_STATUS_VARIANT[r.contract.status]}>
-        {CONTRACT_STATUS_LABELS[r.contract.status]}
-      </Badge>
+      <ContractStatusSelect contractId={r.contract.id} value={r.contract.status} />
     ) : (
       <span className="text-muted-foreground text-xs">Sem contrato</span>
     ),
@@ -128,11 +97,7 @@ const columns: Column<Party>[] = [
     key: 'status',
     header: 'Festa',
     sortable: true,
-    render: r => (
-      <Badge variant={STATUS_VARIANT[r.status]}>
-        {STATUS_LABELS[r.status]}
-      </Badge>
-    ),
+    render: r => <PartyStatusSelect partyId={r.id} value={r.status} />,
   },
 ]
 

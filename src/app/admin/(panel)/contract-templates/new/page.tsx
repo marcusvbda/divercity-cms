@@ -21,7 +21,7 @@ export default function NewTemplatePage() {
         toast.success('Modelo criado com sucesso')
         router.push('/admin/contract-templates')
       } else {
-        toast.error('Erro ao criar modelo')
+        toast.error(typeof result.error === 'string' ? result.error : 'Erro ao criar modelo')
       }
     },
     onError: () => toast.error('Erro ao criar modelo'),

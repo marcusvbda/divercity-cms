@@ -9,25 +9,8 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/admin/ui/table'
 import { Skeleton } from '@/components/admin/ui/skeleton'
-import type { Contract, ContractStatus, PartyStatus } from '@/types/parties'
-
-const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
-  draft: 'Rascunho',
-  pending: 'Pendente',
-  in_review: 'Em revisão',
-  signed: 'Assinado',
-  completed: 'Concluído',
-  cancelled: 'Cancelado',
-}
-
-const CONTRACT_STATUS_VARIANT: Record<ContractStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  draft: 'outline',
-  pending: 'secondary',
-  in_review: 'secondary',
-  signed: 'default',
-  completed: 'default',
-  cancelled: 'destructive',
-}
+import type { Contract, PartyStatus } from '@/types/parties'
+import { ContractStatusSelect } from '@/components/admin/status-selects'
 
 type ContractWithParty = Contract & {
   party: {
@@ -92,9 +75,7 @@ export default function AllContractsPage() {
                   <TableCell className="font-medium">{contract.party.customer.name}</TableCell>
                   <TableCell className="text-muted-foreground text-sm">{contract.party.contractTemplate.name}</TableCell>
                   <TableCell>
-                    <Badge variant={CONTRACT_STATUS_VARIANT[contract.status]}>
-                      {CONTRACT_STATUS_LABELS[contract.status]}
-                    </Badge>
+                    <ContractStatusSelect contractId={contract.id} value={contract.status} />
                   </TableCell>
                   <TableCell>
                     <Badge variant={contract.clientLinkOpen ? 'secondary' : 'outline'}>

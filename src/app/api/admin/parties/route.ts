@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
-import { CreatePartySchema } from '@/lib/schemas/parties'
+import { CreatePartySchema, getPartialPaymentErrors } from '@/lib/schemas/parties'
 
 export async function GET(req: NextRequest) {
   const page = Number(req.nextUrl.searchParams.get('page') ?? '1')
@@ -53,6 +53,10 @@ export async function POST(req: NextRequest) {
 
   const { contract: contractInput, ...partyData } = parsed.data
 
+  const partialErrors = getPartialPaymentErrors(contractInput)
+  const firstPartialError = Object.values(partialErrors)[0]
+  if (firstPartialError) return NextResponse.json({ error: firstPartialError }, { status: 400 })
+
   const newStart = new Date(parsed.data.date)
   const newEnd = parsed.data.dateEnd
     ? new Date(parsed.data.dateEnd)
@@ -92,6 +96,14 @@ export async function POST(req: NextRequest) {
         value: contractInput.value,
         paymentStatus: contractInput.paymentStatus,
         additionalInfo: contractInput.additionalInfo || null,
+        ...(contractInput.paymentStatus === 'partial'
+          ? {
+              entryAmount: contractInput.entryAmount,
+              entryDate: new Date(`${contractInput.entryDate}T00:00:00.000Z`),
+              settlementAmount: contractInput.settlementAmount,
+              settlementDate: new Date(`${contractInput.settlementDate}T00:00:00.000Z`),
+            }
+          : {}),
       },
     })
     return tx.party.findUnique({
