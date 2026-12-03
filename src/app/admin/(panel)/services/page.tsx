@@ -82,7 +82,7 @@ function ServicesTab() {
         actions={(service) => (
           <div className="flex items-center gap-1">
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               nativeButton={false}
               render={<Link href={`/admin/services/${service.id}`} />}

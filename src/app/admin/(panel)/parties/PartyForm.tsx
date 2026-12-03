@@ -26,7 +26,7 @@ import {
 } from '@/components/admin/ui/select'
 import { CONTRACT_PAYMENT_STATUS_LABELS } from '@/lib/contract-defaults'
 import { extractBodyVariables } from '@/lib/contract-render'
-import { getPartialPaymentErrors } from '@/lib/schemas/parties'
+import { getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
 import { PartialPaymentFields, type PartialPaymentValues } from './PartialPaymentFields'
 import type { Customer, ContractTemplate, ContractPaymentStatus, Party } from '@/types/parties'
 
@@ -35,6 +35,8 @@ export type PartyFormData = {
   contractTemplateId: number
   date: string
   dateEnd: string
+  childrenCount: number | null
+  adultsCount: number | null
   contract?: {
     value: number
     paymentStatus: ContractPaymentStatus
@@ -86,6 +88,8 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
         })
       : '14:00'
   )
+  const [childrenCount, setChildrenCount] = useState(defaultValues?.childrenCount?.toString() ?? '')
+  const [adultsCount, setAdultsCount] = useState(defaultValues?.adultsCount?.toString() ?? '')
   const [dateConflict, setDateConflict] = useState(false)
   const [checkingConflict, setCheckingConflict] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -180,6 +184,19 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
     if (endTime <= startTime) newErrors.date = 'Horário de fim deve ser após o início'
     if (dateConflict) newErrors.date = 'Conflito com festa já confirmada neste horário'
 
+    const children = childrenCount.trim() === '' ? null : Number(childrenCount)
+    const adults = adultsCount.trim() === '' ? null : Number(adultsCount)
+    if (children !== null && (!Number.isInteger(children) || children < 1)) {
+      newErrors.childrenCount = 'Informe no mínimo 1 criança'
+    }
+    if (adults !== null && (!Number.isInteger(adults) || adults < 0)) {
+      newErrors.adultsCount = 'Quantidade de adultos inválida'
+    }
+    if (!newErrors.childrenCount && !newErrors.adultsCount) {
+      const participantsError = getParticipantsError(children, adults)
+      if (participantsError) newErrors.childrenCount = participantsError
+    }
+
     const numericValue = valueInput.trim() === '' ? NaN : Number(valueInput)
     if (mode === 'create') {
       if (!Number.isFinite(numericValue) || numericValue < 0) {
@@ -201,6 +218,8 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
       contractTemplateId: Number(templateId),
       date: `${date}T${startTime}:00.000Z`,
       dateEnd: `${date}T${endTime}:00.000Z`,
+      childrenCount: children,
+      adultsCount: adults,
       ...(mode === 'create' && {
         contract: {
           value: numericValue,
@@ -404,10 +423,48 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>4. Participantes</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+              <Label htmlFor="party-children">Quantidade de crianças</Label>
+              <Input
+                id="party-children"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={childrenCount}
+                onChange={e => setChildrenCount(e.target.value)}
+                aria-invalid={!!errors.childrenCount}
+              />
+            </div>
+            <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+              <Label htmlFor="party-adults">Quantidade de adultos</Label>
+              <Input
+                id="party-adults"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={adultsCount}
+                onChange={e => setAdultsCount(e.target.value)}
+                aria-invalid={!!errors.adultsCount}
+              />
+            </div>
+          </div>
+          {errors.childrenCount && <p className="text-destructive text-xs">{errors.childrenCount}</p>}
+          {errors.adultsCount && <p className="text-destructive text-xs">{errors.adultsCount}</p>}
+        </CardContent>
+      </Card>
+
       {mode === 'create' && (
         <Card>
           <CardHeader>
-            <CardTitle>4. Valor e pagamento</CardTitle>
+            <CardTitle>5. Valor e pagamento</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PlusIcon, ListIcon, CalendarIcon } from 'lucide-react'
+import { PlusIcon, ListIcon, CalendarIcon, EyeIcon } from 'lucide-react'
 import { Button } from '@/components/admin/ui/button'
 import { Badge } from '@/components/admin/ui/badge'
 import { DataTable } from '@/components/admin/data-table'
@@ -52,46 +52,48 @@ const columns: Column<Party>[] = [
     header: 'Data',
     sortable: true,
     render: r => (
-      <>
-        {new Date(r.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
-        <span className="text-muted-foreground ml-1 text-xs">
+      <div className="flex flex-col gap-0.5">
+        <span className="whitespace-nowrap">
+          {new Date(r.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+        </span>
+        <span className="text-muted-foreground text-xs">
           {new Date(r.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         </span>
-      </>
-    ),
-  },
-  { key: 'customer', header: 'Cliente', render: r => <span className="font-medium">{r.customer?.name}</span> },
-  { key: 'template', header: 'Template', render: r => <span className="text-muted-foreground text-sm">{r.contractTemplate?.name}</span> },
-  {
-    key: 'contract',
-    header: 'Contrato',
-    render: r => r.contract ? (
-      <ContractStatusSelect contractId={r.contract.id} value={r.contract.status} />
-    ) : (
-      <span className="text-muted-foreground text-xs">Sem contrato</span>
+      </div>
     ),
   },
   {
-    key: 'value',
-    header: 'Valor',
-    render: r =>
-      r.contract?.value != null ? (
-        <span className="whitespace-nowrap">{BRL.format(Number(r.contract.value))}</span>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      ),
+    key: 'customer',
+    header: 'Cliente / Contrato',
+    render: r => (
+      <div className="flex flex-col items-start gap-1">
+        <span className="font-medium">{r.customer?.name}</span>
+        <span className="text-muted-foreground text-xs">{r.contractTemplate?.name}</span>
+        {r.contract ? (
+          <ContractStatusSelect contractId={r.contract.id} value={r.contract.status} />
+        ) : (
+          <span className="text-muted-foreground text-xs">Sem contrato</span>
+        )}
+      </div>
+    ),
   },
   {
     key: 'payment',
-    header: 'Pagamento',
-    render: r =>
-      r.contract ? (
-        <Badge variant={PAYMENT_STATUS_VARIANT[r.contract.paymentStatus]}>
-          {CONTRACT_PAYMENT_STATUS_LABELS[r.contract.paymentStatus]}
-        </Badge>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      ),
+    header: 'Valor / Pagamento',
+    render: r => (
+      <div className="flex flex-col items-start gap-1">
+        {r.contract?.value != null ? (
+          <span className="whitespace-nowrap">{BRL.format(Number(r.contract.value))}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
+        {r.contract && (
+          <Badge variant={PAYMENT_STATUS_VARIANT[r.contract.paymentStatus]}>
+            {CONTRACT_PAYMENT_STATUS_LABELS[r.contract.paymentStatus]}
+          </Badge>
+        )}
+      </div>
+    ),
   },
   {
     key: 'status',
@@ -175,7 +177,8 @@ export default function PartiesPage() {
             { key: 'date', type: 'date' },
           ]}
           actions={party => (
-            <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/admin/parties/${party.id}`} />}>
+            <Button variant="outline" nativeButton={false} render={<Link href={`/admin/parties/${party.id}`} />}>
+              <EyeIcon className="size-4" />
               Ver
             </Button>
           )}

@@ -115,7 +115,7 @@ export default function FaqsPage() {
         actions={(faq) => (
           <div className="flex items-center gap-1">
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               aria-label="Editar FAQ"
               nativeButton={false}

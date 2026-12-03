@@ -92,7 +92,7 @@ export default function ContractTemplatesPage() {
         filters={[{ key: 'search', placeholder: 'Buscar por nome...', type: 'search' }]}
         actions={template => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" nativeButton={false} render={<Link href={`/admin/contract-templates/${template.id}`} />}>
+            <Button variant="outline" size="icon" nativeButton={false} render={<Link href={`/admin/contract-templates/${template.id}`} />}>
               <PencilIcon className="size-4" />
             </Button>
             <Button

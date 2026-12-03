@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
-import { CreatePartySchema, getPartialPaymentErrors } from '@/lib/schemas/parties'
+import { CreatePartySchema, getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
 
 export async function GET(req: NextRequest) {
   const page = Number(req.nextUrl.searchParams.get('page') ?? '1')
@@ -57,6 +57,9 @@ export async function POST(req: NextRequest) {
   const firstPartialError = Object.values(partialErrors)[0]
   if (firstPartialError) return NextResponse.json({ error: firstPartialError }, { status: 400 })
 
+  const participantsError = getParticipantsError(partyData.childrenCount, partyData.adultsCount)
+  if (participantsError) return NextResponse.json({ error: participantsError }, { status: 400 })
+
   const newStart = new Date(parsed.data.date)
   const newEnd = parsed.data.dateEnd
     ? new Date(parsed.data.dateEnd)
@@ -86,7 +89,15 @@ export async function POST(req: NextRequest) {
   })
 
   const party = await prisma.$transaction(async (tx) => {
-    const newParty = await tx.party.create({ data: partyData })
+    const hasParticipants = partyData.childrenCount != null || partyData.adultsCount != null
+    const newParty = await tx.party.create({
+      data: {
+        ...partyData,
+        ...(hasParticipants && {
+          totalParticipants: (partyData.childrenCount ?? 0) + (partyData.adultsCount ?? 0),
+        }),
+      },
+    })
     await tx.contract.create({
       data: {
         partyId: newParty.id,

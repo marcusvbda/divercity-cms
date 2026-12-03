@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PARTICIPANTS } from "@/lib/contract-defaults";
 
 export const CustomerSchema = z.object({
   cpf: z
@@ -43,7 +44,18 @@ export const PartySchema = z.object({
   date: z.string().datetime(),
   dateEnd: z.string().datetime().optional().nullable(),
   status: z.enum(["pending", "confirmed", "cancelled"]).default("pending"),
+  childrenCount: z.number().int().min(1, "A quantidade de crianças deve ser no mínimo 1").optional().nullable(),
+  adultsCount: z.number().int().min(0, "Quantidade de adultos inválida").optional().nullable(),
 });
+
+export const UpdatePartySchema = PartySchema.omit({ status: true });
+
+export function getParticipantsError(childrenCount?: number | null, adultsCount?: number | null): string | null {
+  if ((childrenCount ?? 0) + (adultsCount ?? 0) > MAX_PARTICIPANTS) {
+    return `A soma de adultos e crianças não pode ultrapassar ${MAX_PARTICIPANTS}`;
+  }
+  return null;
+}
 
 const PARTIAL_PAYMENT_INFO_MESSAGE = "Descreva a negociação do pagamento parcial";
 

@@ -58,10 +58,10 @@ export default function CustomersPage() {
         filters={[{ key: 'search', placeholder: 'Buscar por nome ou CPF...', type: 'search' }]}
         actions={customer => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" title="Ver detalhes" nativeButton={false} render={<Link href={`/admin/customers/${customer.id}/details`} />}>
+            <Button variant="outline" size="icon" title="Ver detalhes" nativeButton={false} render={<Link href={`/admin/customers/${customer.id}/details`} />}>
               <EyeIcon className="size-4" />
             </Button>
-            <Button variant="ghost" size="icon" title="Editar" nativeButton={false} render={<Link href={`/admin/customers/${customer.id}`} />}>
+            <Button variant="outline" size="icon" title="Editar" nativeButton={false} render={<Link href={`/admin/customers/${customer.id}`} />}>
               <PencilIcon className="size-4" />
             </Button>
             <Button

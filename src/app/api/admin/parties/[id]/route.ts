@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/authz'
 import { deletePartiesCascade } from '@/lib/parties'
-import { PartySchema } from '@/lib/schemas/parties'
+import { UpdatePartySchema, getParticipantsError } from '@/lib/schemas/parties'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -17,10 +17,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const body = await req.json()
-  const parsed = PartySchema.safeParse(body)
+  const parsed = UpdatePartySchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
   }
+
+  const partyData = parsed.data
+
+  const participantsError = getParticipantsError(partyData.childrenCount, partyData.adultsCount)
+  if (participantsError) return NextResponse.json({ error: participantsError }, { status: 400 })
 
   const newStart = new Date(parsed.data.date)
   const newEnd = parsed.data.dateEnd
@@ -40,9 +45,25 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Conflito com festa já confirmada neste horário' }, { status: 409 })
   }
 
+  const current = await prisma.party.findUnique({
+    where: { id: Number(id) },
+    select: { childrenCount: true, adultsCount: true, totalParticipants: true },
+  })
+  if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+  const nextChildren = partyData.childrenCount === undefined ? current.childrenCount : partyData.childrenCount
+  const nextAdults = partyData.adultsCount === undefined ? current.adultsCount : partyData.adultsCount
+  const previousTotal = (current.childrenCount ?? 0) + (current.adultsCount ?? 0)
+  const syncTotal =
+    (nextChildren !== current.childrenCount || nextAdults !== current.adultsCount) &&
+    (current.totalParticipants == null || current.totalParticipants === previousTotal)
+
   const party = await prisma.party.update({
     where: { id: Number(id) },
-    data: parsed.data,
+    data: {
+      ...partyData,
+      ...(syncTotal && { totalParticipants: (nextChildren ?? 0) + (nextAdults ?? 0) }),
+    },
     include: { customer: true, contractTemplate: true, contract: true },
   })
   return NextResponse.json(party)
