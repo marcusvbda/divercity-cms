@@ -145,8 +145,8 @@ model Party {
   id                      Int                 @id @default(autoincrement())
   customerId              Int
   customer                Customer            @relation(fields: [customerId], references: [id])
-  contractTemplateId      Int
-  contractTemplate        ContractTemplate    @relation(fields: [contractTemplateId], references: [id])
+  contractTemplateId      Int?
+  contractTemplate        ContractTemplate?   @relation(fields: [contractTemplateId], references: [id], onDelete: Restrict)
   date                    DateTime
   dateEnd                 DateTime?
   status                  PartyStatus         @default(pending)

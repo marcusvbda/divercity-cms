@@ -166,7 +166,7 @@ export function registerAdminTools(server: McpServer) {
     'create_party',
     {
       title: 'Criar festa',
-      description: `Cria uma festa e o contrato dela. Exige customerId (use list_customers), contractTemplateId (use list_contract_templates), data, hora e os dados de valor e pagamento em "contract". Recusa se o horário conflitar com outra festa. ${WALL_CLOCK_NOTE}`,
+      description: `Cria uma festa e o contrato dela. Exige customerId (use list_customers), data, hora e os dados de valor e pagamento em "contract". contractTemplateId (use list_contract_templates) é opcional: sem ele o modelo é escolhido depois, quando o cliente preencher o link. Recusa se o horário conflitar com outra festa. ${WALL_CLOCK_NOTE}`,
       inputSchema: CreatePartySchema.omit({ status: true }),
     },
     (args) => ({ handler: createParty, call: { method: 'POST', path: '/api/admin/parties', body: args, omitKeys: ['body'] } }),

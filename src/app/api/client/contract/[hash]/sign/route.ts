@@ -27,6 +27,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ has
   if (contract.status === 'cancelled' || contract.party.status === 'cancelled') {
     return NextResponse.json({ error: 'Esta reserva foi cancelada' }, { status: 400 })
   }
+  const template = contract.party.contractTemplate
+  if (!template) {
+    return NextResponse.json({ error: 'Contrato ainda sem modelo definido' }, { status: 422 })
+  }
   if (!contract.party.customer.email) {
     return NextResponse.json({ error: 'Cliente sem e-mail cadastrado' }, { status: 422 })
   }
@@ -41,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ has
   const contractHtml = renderContractBody(
     contract.body,
     mergedValues,
-    party.contractTemplate.variableTypes as Record<string, ContractVariableType>,
+    template.variableTypes as Record<string, ContractVariableType>,
     { highlightMissing: false },
   )
 
@@ -53,7 +57,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ has
     signerEmail: customer.email!,
     clientUserId: hash,
     contractHtml,
-    contractTitle: party.contractTemplate.name,
+    contractTitle: template.name,
     returnUrl,
   })
 

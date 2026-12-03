@@ -85,13 +85,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Conflito com outra festa já agendada neste horário' }, { status: 409 })
   }
 
-  const template = await prisma.contractTemplate.findUnique({
-    where: { id: parsed.data.contractTemplateId },
-  })
-  if (!template) return NextResponse.json({ error: 'Template not found' }, { status: 404 })
+  const template = parsed.data.contractTemplateId
+    ? await prisma.contractTemplate.findUnique({ where: { id: parsed.data.contractTemplateId } })
+    : null
+  if (parsed.data.contractTemplateId && !template) {
+    return NextResponse.json({ error: 'Template not found' }, { status: 404 })
+  }
 
   const fieldValues: Record<string, string> = {}
-  template.variables.forEach((v) => {
+  template?.variables.forEach((v) => {
     fieldValues[v] = ''
   })
 
@@ -108,7 +110,7 @@ export async function POST(req: NextRequest) {
     await tx.contract.create({
       data: {
         partyId: newParty.id,
-        body: template.body,
+        body: template?.body ?? '',
         fieldValues,
         status: 'draft',
         value: contractInput.value,

@@ -466,7 +466,7 @@ function ClientAnswersCard({
   locked: boolean
 }) {
   const queryClient = useQueryClient()
-  const [templateId, setTemplateId] = useState(String(party.contractTemplateId))
+  const [templateId, setTemplateId] = useState(party.contractTemplateId ? String(party.contractTemplateId) : '')
 
   const { data: templatesData } = useQuery<{ data: ContractTemplate[] }>({
     queryKey: ['admin', 'contract-templates', 'all'],
@@ -503,7 +503,7 @@ function ClientAnswersCard({
     ...INTAKE_FIELDS.map((key) => ({ key, label: getDefaultVariableLabel(key), value: answers[key] ?? '' })),
     { key: 'forma_pagamento', label: 'Forma de pagamento', value: paymentAnswer },
   ]
-  const currentTemplateId = String(party.contractTemplateId)
+  const currentTemplateId = party.contractTemplateId ? String(party.contractTemplateId) : ''
 
   return (
     <Card>
@@ -537,7 +537,7 @@ function ClientAnswersCard({
           <div className="flex flex-wrap items-center gap-2">
             <Select value={templateId} onValueChange={(v) => v && setTemplateId(v)} disabled={locked}>
               <SelectTrigger id="contract-template" className="w-full sm:w-80">
-                <SelectValue>
+                <SelectValue placeholder="Selecione um modelo...">
                   {templates.find((t) => String(t.id) === templateId)?.name ??
                     party.contractTemplate?.name ??
                     null}
@@ -553,7 +553,7 @@ function ClientAnswersCard({
             </Select>
             <Button
               type="button"
-              disabled={locked || applyMutation.isPending || templateId === currentTemplateId}
+              disabled={locked || !templateId || applyMutation.isPending || templateId === currentTemplateId}
               onClick={() => applyMutation.mutate()}
             >
               {applyMutation.isPending ? 'Aplicando...' : 'Aplicar modelo'}
@@ -768,7 +768,7 @@ export function PartyContractTab({ partyId }: { partyId: string }) {
         </div>
 
         <ClientAnswersCard
-          key={`${contract.id}-${party!.contractTemplateId}`}
+          key={`${contract.id}-${party!.contractTemplateId ?? 'none'}`}
           party={party!}
           contract={contract}
           partyId={partyId}

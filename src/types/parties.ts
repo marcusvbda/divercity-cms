@@ -46,8 +46,8 @@ export interface Party {
   id: number;
   customerId: number;
   customer: Customer;
-  contractTemplateId: number;
-  contractTemplate: ContractTemplate;
+  contractTemplateId?: number | null;
+  contractTemplate?: ContractTemplate | null;
   date: string;
   dateEnd?: string | null;
   status: PartyStatus;
@@ -95,7 +95,7 @@ export interface Contract {
 
 export interface PartyWithDetails extends Party {
   customer: Customer;
-  contractTemplate: ContractTemplate;
+  contractTemplate?: ContractTemplate | null;
   contract?: Contract | null;
 }
 

@@ -42,7 +42,7 @@ export const ContractTemplateSchema = z.object({
 
 export const PartySchema = z.object({
   customerId: z.number().int().positive(),
-  contractTemplateId: z.number().int().positive(),
+  contractTemplateId: z.number().int().positive().optional().nullable(),
   date: z.string().datetime(),
   dateEnd: z.string().datetime().optional().nullable(),
   status: z.enum(["pending", "confirmed", "cancelled"]).default("pending"),

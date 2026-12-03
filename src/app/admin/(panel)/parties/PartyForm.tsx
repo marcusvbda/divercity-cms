@@ -32,7 +32,7 @@ import type { Customer, ContractTemplate, ContractPaymentStatus, Party } from '@
 
 export type PartyFormData = {
   customerId: number
-  contractTemplateId: number
+  contractTemplateId?: number | null
   date: string
   dateEnd: string
   childrenCount: number | null
@@ -179,7 +179,6 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
     const newErrors: Record<string, string> = {}
 
     if (!foundCustomer) newErrors.customer = 'Selecione um cliente'
-    if (!templateId) newErrors.template = 'Selecione um template'
     if (!date) newErrors.date = 'Data é obrigatória'
     if (endTime <= startTime) newErrors.date = 'Horário de fim deve ser após o início'
     if (dateConflict) newErrors.date = 'Conflito com festa já confirmada neste horário'
@@ -215,7 +214,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
 
     onSubmit({
       customerId: foundCustomer!.id,
-      contractTemplateId: Number(templateId),
+      contractTemplateId: templateId ? Number(templateId) : null,
       date: `${date}T${startTime}:00.000Z`,
       dateEnd: `${date}T${endTime}:00.000Z`,
       childrenCount: children,
@@ -329,7 +328,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle>2. Modelo de Contrato</CardTitle>
+          <CardTitle>2. Modelo de Contrato (opcional)</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {selectedTemplate ? (
@@ -359,7 +358,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
           ) : (
             <Select value={templateId} onValueChange={handleTemplateChange}>
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Selecione um modelo..." />
+                <SelectValue placeholder="Definir depois, após o cliente preencher o link" />
               </SelectTrigger>
               <SelectContent>
                 {templates.map(t => (

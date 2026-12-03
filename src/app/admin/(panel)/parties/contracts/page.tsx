@@ -18,7 +18,7 @@ type ContractWithParty = Contract & {
     date: string
     status: PartyStatus
     customer: { name: string }
-    contractTemplate: { name: string }
+    contractTemplate: { name: string } | null
   }
 }
 
@@ -73,7 +73,7 @@ export default function AllContractsPage() {
                     })}
                   </TableCell>
                   <TableCell className="font-medium">{contract.party.customer.name}</TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{contract.party.contractTemplate.name}</TableCell>
+                  <TableCell className="text-muted-foreground text-sm">{contract.party.contractTemplate?.name ?? '—'}</TableCell>
                   <TableCell>
                     <ContractStatusSelect contractId={contract.id} value={contract.status} />
                   </TableCell>

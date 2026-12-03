@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/admin/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/admin/ui/tabs'
 import type { Contract, ContractStatus, ContractTemplate, Customer, Party } from '@/types/parties'
 
-type CustomerParty = Party & { contract: Contract; contractTemplate: ContractTemplate }
+type CustomerParty = Party & { contract: Contract; contractTemplate: ContractTemplate | null }
 type CustomerDetails = Customer & { parties: CustomerParty[] }
 
 const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
@@ -58,7 +58,7 @@ function ContractSummary({ party }: { party: CustomerParty }) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>{contractTemplate.name}</CardTitle>
+            <CardTitle>{contractTemplate?.name ?? 'Contrato sem modelo'}</CardTitle>
             <CardDescription>Festa em {formatDate(party.date)}</CardDescription>
           </div>
           <div className="flex items-center gap-2">
