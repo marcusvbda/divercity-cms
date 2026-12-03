@@ -5,6 +5,9 @@ import { deletePartiesCascade } from '@/lib/parties'
 import { UpdatePartySchema, getParticipantsError } from '@/lib/schemas/parties'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const { id } = await params
   const party = await prisma.party.findUnique({
     where: { id: Number(id) },
@@ -15,6 +18,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const { id } = await params
   const body = await req.json()
   const parsed = UpdatePartySchema.safeParse(body)

@@ -5,7 +5,9 @@ export const CustomerSchema = z.object({
   cpf: z
     .string()
     .length(11, "CPF deve ter 11 dígitos")
-    .regex(/^\d+$/, "CPF deve conter apenas números"),
+    .regex(/^\d+$/, "CPF deve conter apenas números")
+    .optional()
+    .or(z.literal("")),
   name: z.string().min(1, "Nome é obrigatório"),
   email: z.string().email("Email inválido").optional().or(z.literal("")),
   phone: z.string().optional(),
@@ -136,6 +138,10 @@ export const UpdateContractSchema = z.object({
 export const PartyPaymentOptionSchema = z.enum(["salon_only", "salon_and_passports"]);
 
 export const PartyBudgetReservationSchema = CustomerSchema.extend({
+  cpf: z
+    .string()
+    .length(11, "CPF deve ter 11 dígitos")
+    .regex(/^\d+$/, "CPF deve conter apenas números"),
   date: z.string().datetime(),
   childrenCount: z.number().int().min(0, "Quantidade de crianças inválida"),
   adultsCount: z.number().int().min(0, "Quantidade de adultos inválida"),

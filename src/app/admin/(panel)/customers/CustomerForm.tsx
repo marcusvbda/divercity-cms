@@ -60,7 +60,7 @@ export function CustomerForm({ title, description, defaultValues, onSubmit, isLo
             </Field>
 
             <Field data-invalid={!!errors.cpf}>
-              <FieldLabel htmlFor="cpf">CPF *</FieldLabel>
+              <FieldLabel htmlFor="cpf">CPF</FieldLabel>
               <Controller
                 name="cpf"
                 control={control}

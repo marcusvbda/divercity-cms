@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { UpdateContractSchema } from '@/lib/schemas/parties'
+import { requireRole } from '@/lib/authz'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const { id } = await params
   const contract = await prisma.contract.findUnique({
     where: { id: Number(id) },
@@ -13,6 +17,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const { id } = await params
   const body = await req.json()
   const parsed = UpdateContractSchema.safeParse(body)

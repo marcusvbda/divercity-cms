@@ -1,9 +1,13 @@
 import { getServerSession, type Session } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { mcpSessionStore } from "@/lib/mcp/auth";
 import type { UserRole } from "@/generated/prisma/client";
 
 export async function getAuthenticatedSession(): Promise<Session | null> {
+  const mcpSession = mcpSessionStore.getStore();
+  if (mcpSession) return mcpSession;
+
   const session = await getServerSession(authOptions);
   if (!session || session.error) return null;
   return session;

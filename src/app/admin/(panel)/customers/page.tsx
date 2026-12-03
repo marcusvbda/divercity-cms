@@ -20,7 +20,7 @@ function formatPhone(phone: string | null | undefined) {
 
 const columns: Column<Customer>[] = [
   { key: 'name', header: 'Nome', sortable: true, render: r => <span className="font-medium">{r.name}</span> },
-  { key: 'cpf', header: 'CPF', sortable: true, render: r => <span className="font-mono text-sm">{formatCPF(r.cpf)}</span> },
+  { key: 'cpf', header: 'CPF', sortable: true, render: r => <span className="font-mono text-sm">{r.cpf ? formatCPF(r.cpf) : '—'}</span> },
   { key: 'email', header: 'Email', render: r => r.email ?? '—' },
   { key: 'phone', header: 'Telefone', render: r => formatPhone(r.phone) },
 ]

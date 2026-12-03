@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { ContractTemplateSchema } from '@/lib/schemas/parties'
 import { isDefaultVariable } from '@/lib/contract-defaults'
 import { extractBodyVariables } from '@/lib/contract-render'
+import { requireRole } from '@/lib/authz'
 
 function extractVariables(body: string): string[] {
   const matches = body.match(/\{\{(\w+)\}\}/g) ?? []
@@ -17,6 +18,9 @@ function pickVariableLabels(body: string, labels: Record<string, string>): Recor
 }
 
 export async function GET(req: NextRequest) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const page = Number(req.nextUrl.searchParams.get('page') ?? '1')
   const perPage = Math.min(Number(req.nextUrl.searchParams.get('perPage') ?? '15'), 100)
   const search = req.nextUrl.searchParams.get('search') ?? ''
@@ -45,6 +49,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const body = await req.json()
   const parsed = ContractTemplateSchema.safeParse(body)
   if (!parsed.success) {

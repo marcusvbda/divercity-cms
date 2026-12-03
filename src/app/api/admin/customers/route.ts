@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { CustomerSchema } from '@/lib/schemas/parties'
 import { customerErrorResponse } from '@/lib/customer-errors'
+import { requireRole } from '@/lib/authz'
 
 export async function GET(req: NextRequest) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const page = Number(req.nextUrl.searchParams.get('page') ?? '1')
   const perPage = Math.min(Number(req.nextUrl.searchParams.get('perPage') ?? '15'), 100)
   const search = req.nextUrl.searchParams.get('search') ?? ''
@@ -39,13 +43,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const body = await req.json()
   const parsed = CustomerSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
   }
   try {
-    const customer = await prisma.customer.create({ data: parsed.data })
+    const customer = await prisma.customer.create({ data: { ...parsed.data, cpf: parsed.data.cpf || null } })
     return NextResponse.json(customer, { status: 201 })
   } catch (err) {
     return customerErrorResponse(err)

@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getEnvelopePdf } from '@/lib/docusign'
+import { requireRole } from '@/lib/authz'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const { id } = await params
   const contract = await prisma.contract.findUnique({ where: { id: Number(id) } })
   if (!contract) return NextResponse.json({ error: 'Contrato não encontrado' }, { status: 404 })

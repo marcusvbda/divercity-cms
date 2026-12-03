@@ -107,7 +107,7 @@ enum GuestType {
 
 model Customer {
   id        Int      @id @default(autoincrement())
-  cpf       String   @unique
+  cpf       String?  @unique
   name      String
   email     String?
   phone     String?

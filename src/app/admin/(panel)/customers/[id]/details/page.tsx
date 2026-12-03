@@ -131,7 +131,7 @@ export default function CustomerDetailsPage() {
         <CardContent>
           <dl className="grid gap-4 sm:grid-cols-2">
             <Info label="Nome" value={customer.name} />
-            <Info label="CPF" value={formatCPF(customer.cpf)} />
+            <Info label="CPF" value={customer.cpf ? formatCPF(customer.cpf) : '—'} />
             <Info label="Email" value={customer.email || '—'} />
             <Info label="Telefone" value={formatPhone(customer.phone)} />
             <Info label="RG" value={customer.rg || '—'} />

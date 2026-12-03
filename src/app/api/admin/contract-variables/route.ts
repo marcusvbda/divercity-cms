@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getDefaultVariableLabel } from '@/lib/contract-defaults'
 import { PAYMENT_CHOICE_VARIABLES } from '@/lib/payment-choice'
+import { requireRole } from '@/lib/authz'
 
 const GERAIS_KEYS = ['today', 'time']
 
@@ -47,6 +48,9 @@ function toItems(keys: string[]) {
 }
 
 export async function GET() {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   return NextResponse.json({
     gerais: toItems(GERAIS_KEYS),
     cliente: toItems(CLIENTE_KEYS),

@@ -19,6 +19,9 @@ function pickVariableLabels(body: string, labels: Record<string, string>): Recor
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const { id } = await params
   const template = await prisma.contractTemplate.findUnique({ where: { id: Number(id) } })
   if (!template) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -26,6 +29,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const { id } = await params
   const body = await req.json()
   const parsed = ContractTemplateSchema.safeParse(body)

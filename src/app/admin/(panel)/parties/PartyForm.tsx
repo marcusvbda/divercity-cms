@@ -309,9 +309,11 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
                   {(c: Customer) => (
                     <ComboboxItem key={c.id} value={c}>
                       <span className="font-medium">{c.name}</span>
-                      <span className="text-muted-foreground font-mono text-xs">
-                        {c.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}
-                      </span>
+                      {c.cpf && (
+                        <span className="text-muted-foreground font-mono text-xs">
+                          {c.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}
+                        </span>
+                      )}
                     </ComboboxItem>
                   )}
                 </ComboboxList>

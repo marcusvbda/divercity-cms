@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { CreatePartySchema, getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
+import { requireRole } from '@/lib/authz'
 
 export async function GET(req: NextRequest) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const page = Number(req.nextUrl.searchParams.get('page') ?? '1')
   const perPage = Math.min(Number(req.nextUrl.searchParams.get('perPage') ?? '15'), 100)
   const status = req.nextUrl.searchParams.get('status')
@@ -45,6 +49,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const { response: authResponse } = await requireRole(['admin'])
+  if (authResponse) return authResponse
+
   const body = await req.json()
   const parsed = CreatePartySchema.safeParse(body)
   if (!parsed.success) {

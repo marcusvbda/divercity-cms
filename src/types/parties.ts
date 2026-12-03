@@ -12,7 +12,7 @@ export type ContractVariableType = "text" | "time" | "number" | "date";
 
 export interface Customer {
   id: number;
-  cpf: string;
+  cpf?: string | null;
   name: string;
   email?: string | null;
   phone?: string | null;

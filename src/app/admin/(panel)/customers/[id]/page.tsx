@@ -56,7 +56,7 @@ export default function EditCustomerPage() {
         description={customer?.name}
         defaultValues={customer ? {
           name: customer.name,
-          cpf: customer.cpf,
+          cpf: customer.cpf ?? '',
           email: customer.email ?? '',
           phone: customer.phone ?? '',
           rg: customer.rg ?? '',
