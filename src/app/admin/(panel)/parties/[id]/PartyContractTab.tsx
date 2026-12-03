@@ -49,6 +49,7 @@ import {
   CONTRACT_PAYMENT_STATUS_LABELS,
 } from '@/lib/contract-defaults'
 import { extractBodyVariables, getVariableInputProps, renderContractBody } from '@/lib/contract-render'
+import { currencyToWordsPtBR } from '@/lib/currency-words'
 import { ContractPreview } from '@/components/ui/contract-preview'
 import { getPartialPaymentErrors } from '@/lib/schemas/parties'
 import { CARD_INSTALLMENTS, PAYMENT_METHODS, PAYMENT_PLANS, buildPaymentChoiceValues } from '@/lib/payment-choice'
@@ -308,6 +309,9 @@ function PaymentCard({
                 aria-invalid={!!errors.value}
               />
             </div>
+            {valueInput.trim() !== '' && currencyToWordsPtBR(Number(valueInput)) && (
+              <p className="text-muted-foreground text-xs">{currencyToWordsPtBR(Number(valueInput))}</p>
+            )}
             {quoteError && !hasStoredValue && !valueEdited && !locked && (
               <p className="text-muted-foreground text-xs">
                 Não foi possível obter o valor do salão; informe o valor.

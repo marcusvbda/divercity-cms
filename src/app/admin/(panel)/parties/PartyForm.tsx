@@ -26,6 +26,7 @@ import {
 } from '@/components/admin/ui/select'
 import { CONTRACT_PAYMENT_STATUS_LABELS } from '@/lib/contract-defaults'
 import { extractBodyVariables } from '@/lib/contract-render'
+import { currencyToWordsPtBR } from '@/lib/currency-words'
 import { getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
 import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
 import { PartialPaymentFields, type PartialPaymentValues } from './PartialPaymentFields'
@@ -38,6 +39,9 @@ export type PartyFormData = {
   dateEnd: string
   childrenCount: number | null
   adultsCount: number | null
+  decorationBy: string | null
+  decorationSetupTime: string | null
+  decorationRemovalTime: string | null
   contract?: {
     value: number
     paymentStatus: ContractPaymentStatus
@@ -91,6 +95,9 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
   )
   const [childrenCount, setChildrenCount] = useState(defaultValues?.childrenCount?.toString() ?? '')
   const [adultsCount, setAdultsCount] = useState(defaultValues?.adultsCount?.toString() ?? '')
+  const [decorationBy, setDecorationBy] = useState(defaultValues?.decorationBy ?? '')
+  const [decorationSetupTime, setDecorationSetupTime] = useState(defaultValues?.decorationSetupTime ?? '')
+  const [decorationRemovalTime, setDecorationRemovalTime] = useState(defaultValues?.decorationRemovalTime ?? '')
   const [dateConflict, setDateConflict] = useState(false)
   const [checkingConflict, setCheckingConflict] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -222,6 +229,9 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
       dateEnd: `${date}T${endTime}:00.000Z`,
       childrenCount: children,
       adultsCount: adults,
+      decorationBy: decorationBy.trim() || null,
+      decorationSetupTime: decorationSetupTime || null,
+      decorationRemovalTime: decorationRemovalTime || null,
       ...(mode === 'create' && {
         contract: {
           value: numericValue,
@@ -236,6 +246,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
   }
 
   const searchEnabled = customerSearch.trim().length >= 2
+  const valueWords = valueInput.trim() === '' ? '' : currencyToWordsPtBR(Number(valueInput))
 
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-6">
@@ -463,10 +474,45 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>5. Decoração</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-3">
+          <div className="flex min-w-52 flex-1 flex-col gap-1.5">
+            <Label htmlFor="party-decoration-by">Quem faz a decoração</Label>
+            <Input
+              id="party-decoration-by"
+              maxLength={120}
+              value={decorationBy}
+              onChange={e => setDecorationBy(e.target.value)}
+            />
+          </div>
+          <div className="flex w-40 flex-col gap-1.5">
+            <Label htmlFor="party-decoration-setup">Horário da decoração</Label>
+            <Input
+              id="party-decoration-setup"
+              type="time"
+              value={decorationSetupTime}
+              onChange={e => setDecorationSetupTime(e.target.value)}
+            />
+          </div>
+          <div className="flex w-44 flex-col gap-1.5">
+            <Label htmlFor="party-decoration-removal">Retirada do material</Label>
+            <Input
+              id="party-decoration-removal"
+              type="time"
+              value={decorationRemovalTime}
+              onChange={e => setDecorationRemovalTime(e.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
       {mode === 'create' && (
         <Card>
           <CardHeader>
-            <CardTitle>5. Valor e pagamento</CardTitle>
+            <CardTitle>6. Valor e pagamento</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-3">
@@ -492,6 +538,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
                     aria-invalid={!!errors.value}
                   />
                 </div>
+                {valueWords && <p className="text-muted-foreground text-xs">{valueWords}</p>}
                 {quoteError && !valueEdited && (
                   <p className="text-muted-foreground text-xs">
                     Não foi possível obter o valor do salão; informe o valor.

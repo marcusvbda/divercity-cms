@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/authz'
 import { deletePartiesCascade } from '@/lib/parties'
 import { isSlotAvailable } from '@/lib/party-budget'
+import { completePastParties } from '@/lib/party-completion'
 import { getHolidayDates } from '@/lib/party-holidays'
 import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
 import { UpdatePartySchema, getParticipantsError } from '@/lib/schemas/parties'
@@ -12,9 +13,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (authResponse) return authResponse
 
   const { id } = await params
+  await completePastParties().catch((err) => console.error('[parties] complete past parties error:', err))
   const party = await prisma.party.findUnique({
     where: { id: Number(id) },
-    include: { customer: true, contractTemplate: true, contract: true },
+    include: { customer: true, contractTemplate: true, contract: true, _count: { select: { guests: true } } },
   })
   if (!party) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(party)
@@ -71,7 +73,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       ...partyData,
       ...(syncTotal && { totalParticipants: (nextChildren ?? 0) + (nextAdults ?? 0) }),
     },
-    include: { customer: true, contractTemplate: true, contract: true },
+    include: { customer: true, contractTemplate: true, contract: true, _count: { select: { guests: true } } },
   })
   return NextResponse.json(party)
 }

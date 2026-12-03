@@ -3,7 +3,7 @@
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BanIcon, Trash2Icon } from 'lucide-react'
+import { BanIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react'
 import { Skeleton } from '@/components/admin/ui/skeleton'
 import { Button } from '@/components/admin/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/admin/ui/tabs'
@@ -11,6 +11,7 @@ import { PartyForm } from '../PartyForm'
 import { PartyStatusSelect } from '@/components/admin/status-selects'
 import type { PartyFormData } from '../PartyForm'
 import { PartyContractTab } from './PartyContractTab'
+import { getPartyPendencies } from '@/lib/party-pendencies'
 import type { Party } from '@/types/parties'
 
 export default function EditPartyPage() {
@@ -83,6 +84,8 @@ export default function EditPartyPage() {
     )
   }
 
+  const pendencies = party ? getPartyPendencies(party) : []
+
   return (
     <div className="flex flex-col gap-6 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -100,7 +103,7 @@ export default function EditPartyPage() {
           </p>
         </div>
 
-        {party?.status && party.status !== 'cancelled' && (
+        {party?.status && party.status !== 'cancelled' && party.status !== 'completed' && (
           <Button
             variant="outline"
             className="border-destructive text-destructive hover:bg-destructive/10"
@@ -131,6 +134,23 @@ export default function EditPartyPage() {
           </Button>
         )}
       </div>
+
+      {pendencies.length > 0 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="flex items-center gap-2 font-medium">
+            <TriangleAlertIcon className="size-4" />
+            {pendencies.length} {pendencies.length === 1 ? 'pendência' : 'pendências'} nesta festa
+          </p>
+          <ul className="mt-2 flex list-disc flex-col gap-0.5 pl-6">
+            {pendencies.map(p => (
+              <li key={p.key}>
+                {p.label}
+                {p.detail && <span className="text-amber-800"> — {p.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <Tabs defaultValue="dados">
         <TabsList>

@@ -23,8 +23,8 @@ export async function POST(req: NextRequest) {
           where: { id: contract.id },
           data: { status: 'signed' },
         }),
-        prisma.party.update({
-          where: { id: contract.partyId },
+        prisma.party.updateMany({
+          where: { id: contract.partyId, status: { not: 'completed' } },
           data: { status: 'confirmed' },
         }),
       ])

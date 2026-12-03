@@ -9,6 +9,7 @@ export const PARTY_STATUS_LABELS: Record<PartyStatus, string> = {
   pending: 'Pendente',
   confirmed: 'Confirmada',
   cancelled: 'Cancelada',
+  completed: 'Realizada',
 }
 
 export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
@@ -90,7 +91,7 @@ export function PartyStatusSelect({ partyId, value }: { partyId: number; value: 
     <StatusSelect<PartyStatus>
       value={value}
       labels={PARTY_STATUS_LABELS}
-      options={['pending', 'confirmed', 'cancelled']}
+      options={['pending', 'confirmed', 'completed', 'cancelled']}
       endpoint={`/api/admin/parties/${partyId}/status`}
       successMessage="Status da festa atualizado"
       errorMessage="Erro ao atualizar status da festa"

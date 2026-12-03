@@ -1,3 +1,4 @@
+import { currencyToWordsPtBR } from '@/lib/currency-words'
 import { buildPaymentChoiceValues, getPaymentChoiceLabel } from '@/lib/payment-choice'
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -290,6 +291,7 @@ export function buildContractValues(contract: ContractLike, now: Date = new Date
     contrato_quitacao_valor: contract.paymentStatus === 'partial' ? formatBrl(contract.settlementAmount) : '',
     contrato_quitacao_data: contract.paymentStatus === 'partial' ? formatUtcDate(contract.settlementDate) : '',
     contrato_valor: Number.isFinite(amount) ? BRL.format(amount) : '',
+    contrato_valor_extenso: Number.isFinite(amount) ? currencyToWordsPtBR(amount) : '',
     contrato_status_pagamento: contract.paymentStatus
       ? CONTRACT_PAYMENT_STATUS_LABELS[contract.paymentStatus]
       : '',
@@ -349,6 +351,7 @@ const DEFAULT_VARIABLE_LABELS: Record<string, string> = {
   contrato_data: 'Data do contrato',
   today_date: 'Data do contrato',
   contrato_valor: 'Valor do contrato',
+  contrato_valor_extenso: 'Valor do contrato por extenso',
   contrato_entrada_valor: 'Valor da entrada',
   contrato_entrada_data: 'Data da entrada',
   contrato_quitacao_valor: 'Valor da quitação',

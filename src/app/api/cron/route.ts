@@ -1,6 +1,7 @@
 import { connection } from 'next/server'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { completePastParties } from '@/lib/party-completion'
 
 export async function GET() {
   await connection()
@@ -14,6 +15,13 @@ export async function GET() {
   } catch (err) {
     console.error('[cron] keep-alive error:', err)
     results.keepAlive = 'error'
+  }
+
+  try {
+    results.completedParties = String(await completePastParties())
+  } catch (err) {
+    console.error('[cron] complete parties error:', err)
+    results.completedParties = 'error'
   }
 
   // Refresh do token Instagram — só no dia 1 de cada mês

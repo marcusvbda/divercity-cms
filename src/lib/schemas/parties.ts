@@ -40,14 +40,25 @@ export const ContractTemplateSchema = z.object({
   variableLabels: z.record(z.string(), z.string().trim().max(80)).optional(),
 });
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 export const PartySchema = z.object({
   customerId: z.number().int().positive(),
   contractTemplateId: z.number().int().positive().optional().nullable(),
   date: z.string().datetime(),
   dateEnd: z.string().datetime().optional().nullable(),
-  status: z.enum(["pending", "confirmed", "cancelled"]).default("pending"),
+  status: z.enum(["pending", "confirmed", "completed", "cancelled"]).default("pending"),
   childrenCount: z.number().int().min(1, "A quantidade de crianças deve ser no mínimo 1").optional().nullable(),
   adultsCount: z.number().int().min(0, "Quantidade de adultos inválida").optional().nullable(),
+  decorationBy: z
+    .string()
+    .trim()
+    .max(120, "Máximo de 120 caracteres")
+    .optional()
+    .nullable()
+    .transform((value) => value || null),
+  decorationSetupTime: z.string().regex(TIME_PATTERN, "Horário inválido").optional().nullable(),
+  decorationRemovalTime: z.string().regex(TIME_PATTERN, "Horário inválido").optional().nullable(),
 });
 
 export const UpdatePartySchema = PartySchema.omit({ status: true });

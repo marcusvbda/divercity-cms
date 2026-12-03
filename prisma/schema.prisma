@@ -78,6 +78,7 @@ enum PartyStatus {
   pending
   confirmed
   cancelled
+  completed
 }
 
 enum ContractStatus {
@@ -161,6 +162,9 @@ model Party {
   passportSingleCount     Int?
   totalPrice              Decimal?            @db.Decimal(10, 2)
   termsAcceptedAt         DateTime?
+  decorationBy            String?
+  decorationSetupTime     String?
+  decorationRemovalTime   String?
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
   guests                  Guest[]

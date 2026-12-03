@@ -4,12 +4,15 @@ import { prisma } from '@/lib/prisma'
 import { CreatePartySchema, getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
 import { requireRole } from '@/lib/authz'
 import { isSlotAvailable } from '@/lib/party-budget'
+import { completePastParties } from '@/lib/party-completion'
 import { getHolidayDates } from '@/lib/party-holidays'
 import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
 
 export async function GET(req: NextRequest) {
   const { response: authResponse } = await requireRole(['admin'])
   if (authResponse) return authResponse
+
+  await completePastParties().catch((err) => console.error('[parties] complete past parties error:', err))
 
   const page = Number(req.nextUrl.searchParams.get('page') ?? '1')
   const perPage = Math.min(Number(req.nextUrl.searchParams.get('perPage') ?? '15'), 100)
@@ -23,7 +26,7 @@ export async function GET(req: NextRequest) {
   const orderBy = allowedSort[sort] ? { [sort]: dir } : { date: 'asc' as const }
 
   const conditions: Prisma.PartyWhereInput[] = []
-  if (status) conditions.push({ status: status as 'pending' | 'confirmed' | 'cancelled' })
+  if (status) conditions.push({ status: status as 'pending' | 'confirmed' | 'completed' | 'cancelled' })
   if (customerName) conditions.push({ customer: { name: { contains: customerName, mode: 'insensitive' } } })
   if (dateParam) {
     const dayStart = new Date(`${dateParam}T00:00:00.000Z`)
@@ -37,7 +40,7 @@ export async function GET(req: NextRequest) {
   const [data, total] = await Promise.all([
     prisma.party.findMany({
       where,
-      include: { customer: true, contractTemplate: true, contract: true },
+      include: { customer: true, contractTemplate: true, contract: true, _count: { select: { guests: true } } },
       orderBy,
       skip: (page - 1) * perPage,
       take: perPage,

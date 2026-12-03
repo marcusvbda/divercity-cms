@@ -31,6 +31,7 @@ const FESTA_KEYS = [
 
 const CONTRATO_KEYS = [
   'contrato_valor',
+  'contrato_valor_extenso',
   'contrato_entrada_valor',
   'contrato_entrada_data',
   'contrato_quitacao_valor',

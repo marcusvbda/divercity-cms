@@ -133,7 +133,7 @@ export function registerAdminTools(server: McpServer) {
       inputSchema: z.object({
         page,
         perPage,
-        status: z.enum(['pending', 'confirmed', 'cancelled']).optional(),
+        status: z.enum(['pending', 'confirmed', 'completed', 'cancelled']).optional(),
         customerName: z.string().optional().describe('Trecho do nome do cliente.'),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dia no formato AAAA-MM-DD.'),
         sort: z.enum(['date', 'status']).optional(),

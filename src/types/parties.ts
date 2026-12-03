@@ -1,4 +1,4 @@
-export type PartyStatus = "pending" | "confirmed" | "cancelled";
+export type PartyStatus = "pending" | "confirmed" | "cancelled" | "completed";
 export type ContractStatus =
   | "draft"
   | "pending"
@@ -62,6 +62,10 @@ export interface Party {
   passportSingleCount?: number | null;
   totalPrice?: string | null;
   termsAcceptedAt?: string | null;
+  decorationBy?: string | null;
+  decorationSetupTime?: string | null;
+  decorationRemovalTime?: string | null;
+  _count?: { guests: number };
   createdAt: string;
   updatedAt: string;
 }

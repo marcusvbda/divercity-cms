@@ -143,9 +143,10 @@ A migration `20261010120000_features` cria a tabela e insere as 2 primeiras linh
 
 ### Renovação do token do Instagram
 
-- `vercel.json` agenda `GET /api/cron` todo dia às 00:00.
+- `vercel.json` agenda `GET /api/cron` todo dia às 03:00 UTC (meia-noite em São Paulo).
 - `/api/cron`:
   - executa `SELECT keep_alive()` todo dia para evitar hibernação do Supabase;
+  - marca como `completed` ("Realizada") as festas `confirmed` cujo dia já passou (`completePastParties`; resultado em `results.completedParties`; detalhes em [`party-contracts`](../party-contracts/spec.md), 2.4), antes da renovação do Instagram, que continua só no dia 1;
   - no dia 1 do mês, renova o token do Instagram:
     - sem token em `settings`, pula;
     - com token, chama `graph.instagram.com/refresh_access_token` e grava o novo valor em `instagram_access_token`;

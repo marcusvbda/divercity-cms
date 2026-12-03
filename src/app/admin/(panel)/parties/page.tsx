@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PlusIcon, ListIcon, CalendarIcon, EyeIcon } from 'lucide-react'
+import { PlusIcon, ListIcon, CalendarIcon, EyeIcon, TriangleAlertIcon } from 'lucide-react'
 import { Button } from '@/components/admin/ui/button'
 import { Badge } from '@/components/admin/ui/badge'
 import { DataTable } from '@/components/admin/data-table'
@@ -13,12 +13,14 @@ import { EventCalendar } from '@/components/admin/calendar/event-calendar'
 import type { CalendarEvent, CalendarEventColor } from '@/components/admin/calendar/calendar-types'
 import type { Party, PartyStatus, ContractStatus, ContractPaymentStatus } from '@/types/parties'
 import { CONTRACT_PAYMENT_STATUS_LABELS } from '@/lib/contract-defaults'
+import { getPartyPendencies } from '@/lib/party-pendencies'
 import { ContractStatusSelect, PartyStatusSelect } from '@/components/admin/status-selects'
 import type { Column } from '@/components/admin/data-table'
 
 const EVENT_COLOR: Record<PartyStatus, CalendarEventColor> = {
   pending: 'family',
   confirmed: 'holiday',
+  completed: 'business',
   cancelled: 'etc',
 }
 
@@ -96,6 +98,30 @@ const columns: Column<Party>[] = [
     ),
   },
   {
+    key: 'pendencies',
+    header: 'Pendências',
+    render: r => {
+      const pendencies = getPartyPendencies(r)
+      if (r.status === 'cancelled') return <span className="text-muted-foreground">—</span>
+      if (pendencies.length === 0) return <Badge variant="outline">Em dia</Badge>
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <Badge variant="destructive">
+            <TriangleAlertIcon className="size-3" />
+            {pendencies.length} {pendencies.length === 1 ? 'pendência' : 'pendências'}
+          </Badge>
+          <ul className="text-muted-foreground flex flex-col text-xs">
+            {pendencies.map(p => (
+              <li key={p.key} title={p.detail}>
+                {p.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    },
+  },
+  {
     key: 'status',
     header: 'Festa',
     sortable: true,
@@ -171,6 +197,7 @@ export default function PartiesPage() {
                 { label: 'Todos os status', value: '' },
                 { label: 'Pendente', value: 'pending' },
                 { label: 'Confirmada', value: 'confirmed' },
+                { label: 'Realizada', value: 'completed' },
                 { label: 'Cancelada', value: 'cancelled' },
               ],
             },
