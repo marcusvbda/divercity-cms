@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Contract, ContractVariableType, Party } from '@/types/parties'
-import { INTAKE_FIELDS, buildContractValues, buildDefaultValues, getCustomerField, getDefaultVariableLabel, isAdultsCountVariable, isChildrenCountVariable, MAX_PARTICIPANTS, utcDateInput } from '@/lib/contract-defaults'
+import { INTAKE_FIELDS, buildContractValues, buildDefaultValues, getCustomerField, getDefaultVariableLabel, isAdultsCountVariable, isChildrenCountVariable, MAX_PARTICIPANTS, MIN_CHILDREN, isFullName, isRequiredIntakeField, utcDateInput } from '@/lib/contract-defaults'
 import { renderContractBody } from '@/lib/contract-render'
 import { ContractPreview } from '@/components/ui/contract-preview'
 import { DIGITAL_SIGNATURE_ENABLED } from '@/lib/digital-signature'
@@ -16,6 +16,7 @@ import {
   CARD_INSTALLMENTS,
   PAYMENT_METHODS,
   PAYMENT_PLANS,
+  getPaymentPlanNotes,
   validatePaymentChoice,
 } from '@/lib/payment-choice'
 import { GuestList } from './GuestList'
@@ -24,7 +25,7 @@ type Props = { hash: string }
 
 
 function getDefaultInputProps(key: string) {
-  if (isChildrenCountVariable(key)) return { type: 'number', inputMode: 'numeric' as const, min: 1, max: MAX_PARTICIPANTS, step: 1 }
+  if (isChildrenCountVariable(key)) return { type: 'number', inputMode: 'numeric' as const, min: MIN_CHILDREN, max: MAX_PARTICIPANTS, step: 1 }
   if (isAdultsCountVariable(key)) return { type: 'number', inputMode: 'numeric' as const, min: 0, max: MAX_PARTICIPANTS, step: 1 }
   if (key === 'festa_date') return { type: 'date' }
   if (key === 'festa_starttime' || key === 'festa_endtime') return { type: 'time' }
@@ -124,18 +125,22 @@ export function ClientPortal({ hash }: Props) {
   const inputValue = (v: string) => {
     if (fieldValues[v] !== undefined) return fieldValues[v]
     if (v === 'festa_date') return utcDateInput(contractParty?.date)
-    if (isChildrenCountVariable(v)) return mergedValues[v] || '1'
-    if (isAdultsCountVariable(v)) return mergedValues[v] || '0'
     return mergedValues[v] ?? ''
   }
   const childrenVar = editableVars.find(isChildrenCountVariable)
   const childrenInvalid =
-    childrenVar !== undefined && !(/^\d+$/.test(inputValue(childrenVar).trim()) && Number(inputValue(childrenVar)) >= 1)
+    childrenVar !== undefined && !(/^\d+$/.test(inputValue(childrenVar).trim()) && Number(inputValue(childrenVar)) >= MIN_CHILDREN)
   const adultsVar = editableVars.find(isAdultsCountVariable)
-  const adultsInvalid = adultsVar !== undefined && !/^\d+$/.test(inputValue(adultsVar).trim())
+  const adultsInvalid =
+    adultsVar !== undefined && inputValue(adultsVar).trim() !== '' && !/^\d+$/.test(inputValue(adultsVar).trim())
   const participantsTotal =
     (childrenVar !== undefined ? Number(inputValue(childrenVar)) || 0 : 0) +
     (adultsVar !== undefined ? Number(inputValue(adultsVar)) || 0 : 0)
+  const missingRequiredVars = editableVars.filter(
+    (v) => isRequiredIntakeField(v) && inputValue(v).trim() === '',
+  )
+  const nameIncomplete = !missingRequiredVars.includes('cliente_name') && !isFullName(inputValue('cliente_name'))
+  const hasFieldErrors = missingRequiredVars.length > 0 || nameIncomplete
   const participantsTooMany = participantsTotal > MAX_PARTICIPANTS
 
   const completeMutation = useMutation({
@@ -242,12 +247,12 @@ export function ClientPortal({ hash }: Props) {
               <div key={variable} className="flex flex-col gap-1.5">
                 <Label htmlFor={`var-${variable}`}>
                   {labelFor(variable)}
-                  {(isChildrenCountVariable(variable) || isAdultsCountVariable(variable)) && ' *'}
+                  {(isChildrenCountVariable(variable) || isRequiredIntakeField(variable)) && ' *'}
                 </Label>
                 <Input
                   id={`var-${variable}`}
                   {...inputProps}
-                  required={isChildrenCountVariable(variable) || isAdultsCountVariable(variable)}
+                  required={isChildrenCountVariable(variable) || isRequiredIntakeField(variable)}
                   placeholder={labelFor(variable)}
                   value={inputValue(variable)}
                   onChange={(e) =>
@@ -258,7 +263,15 @@ export function ClientPortal({ hash }: Props) {
                   <p className="text-xs text-red-700">Informe a quantidade de adultos (0 ou mais).</p>
                 )}
                 {isChildrenCountVariable(variable) && showChildrenError && childrenInvalid && (
-                  <p className="text-xs text-red-700">Informe a quantidade de crianças (mínimo 1).</p>
+                  <p className="text-xs text-red-700">
+                    Informe a quantidade de crianças (mínimo {MIN_CHILDREN}).
+                  </p>
+                )}
+                {showChildrenError && missingRequiredVars.includes(variable) && (
+                  <p className="text-xs text-red-700">Campo obrigatório.</p>
+                )}
+                {variable === 'cliente_name' && showChildrenError && nameIncomplete && (
+                  <p className="text-xs text-red-700">Informe o nome completo (nome e sobrenome).</p>
                 )}
                 {isChildrenCountVariable(variable) && Number(inputValue(variable)) > 10 && (
                   <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-400">
@@ -298,6 +311,14 @@ export function ClientPortal({ hash }: Props) {
                 </div>
               ))}
             </RadioGroup>
+
+            {paymentChoice.plan && (
+              <div className="flex flex-col gap-1 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-400">
+                {getPaymentPlanNotes(paymentChoice.plan, childrenVar ? Number(inputValue(childrenVar)) || 0 : 0).map((note) => (
+                  <p key={note}>{note}</p>
+                ))}
+              </div>
+            )}
 
             <div className="flex flex-col gap-2">
               <p className="text-sm font-medium">Como deseja pagar?</p>
@@ -350,7 +371,7 @@ export function ClientPortal({ hash }: Props) {
           <Button
             className="mt-2"
             onClick={() => {
-              if (childrenInvalid || adultsInvalid) {
+              if (hasFieldErrors || childrenInvalid || adultsInvalid) {
                 setShowChildrenError(true)
                 return
               }

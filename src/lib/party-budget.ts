@@ -2,7 +2,6 @@ import { prisma } from "@/lib/prisma";
 import type { PartyPaymentOption } from "@/lib/schemas/parties";
 
 export const PARTY_DURATION_MS = 3 * 60 * 60 * 1000;
-const DEFAULT_ADMIN_PARTY_DURATION_MS = 4 * 60 * 60 * 1000;
 
 export function getPartyDateEnd(date: Date): Date {
   return new Date(date.getTime() + PARTY_DURATION_MS);
@@ -59,26 +58,22 @@ export async function getServicePricing(date: Date): Promise<ServicePricing> {
 
 export async function isSlotAvailable(
   date: Date,
-  dateEnd: Date,
+  _dateEnd: Date,
   excludePartyId?: number,
 ): Promise<boolean> {
-  const blockingParties = await prisma.party.findMany({
+  const dayStart = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+  const sameDayParty = await prisma.party.findFirst({
     where: {
       status: { not: "cancelled" },
+      date: { gte: dayStart, lt: dayEnd },
       ...(excludePartyId !== undefined ? { id: { not: excludePartyId } } : {}),
     },
-    select: { date: true, dateEnd: true },
+    select: { id: true },
   });
 
-  const conflict = blockingParties.some((p) => {
-    const pStart = new Date(p.date);
-    const pEnd = p.dateEnd
-      ? new Date(p.dateEnd)
-      : new Date(pStart.getTime() + DEFAULT_ADMIN_PARTY_DURATION_MS);
-    return date < pEnd && dateEnd > pStart;
-  });
-
-  return !conflict;
+  return !sameDayParty;
 }
 
 export const PASSPORT_PACKAGE_SIZE = 10;

@@ -152,21 +152,17 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
     setTemplateId(value)
   }
 
-  async function checkDateConflict(dateStr: string, start: string, end: string) {
-    if (!dateStr || !start || !end) return
+  async function checkDateConflict(dateStr: string) {
+    if (!dateStr) return
     setCheckingConflict(true)
     try {
-      const res = await fetch('/api/admin/parties')
+      const res = await fetch(`/api/admin/parties?date=${encodeURIComponent(dateStr)}&perPage=100`)
       const json = await res.json()
       const parties: Party[] = json.data ?? []
-      const newStart = new Date(`${dateStr}T${start}:00.000Z`)
-      const newEnd = new Date(`${dateStr}T${end}:00.000Z`)
       const conflict = parties.some(p => {
         if (p.status === 'cancelled') return false
         if (defaultValues?.id && p.id === defaultValues.id) return false
-        const pStart = new Date(p.date)
-        const pEnd = p.dateEnd ? new Date(p.dateEnd) : new Date(pStart.getTime() + 4 * 60 * 60 * 1000)
-        return newStart < pEnd && newEnd > pStart
+        return true
       })
       setDateConflict(conflict)
     } finally {
@@ -181,7 +177,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
     if (!foundCustomer) newErrors.customer = 'Selecione um cliente'
     if (!date) newErrors.date = 'Data é obrigatória'
     if (endTime <= startTime) newErrors.date = 'Horário de fim deve ser após o início'
-    if (dateConflict) newErrors.date = 'Conflito com festa já confirmada neste horário'
+    if (dateConflict) newErrors.date = 'Já existe uma festa agendada neste dia'
 
     const children = childrenCount.trim() === '' ? null : Number(childrenCount)
     const adults = adultsCount.trim() === '' ? null : Number(adultsCount)
@@ -389,7 +385,7 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
                 type="date"
                 value={date}
                 onChange={e => { setDate(e.target.value); setDateConflict(false) }}
-                onBlur={e => checkDateConflict(e.target.value, startTime, endTime)}
+                onBlur={e => checkDateConflict(e.target.value)}
               />
             </div>
             <div className="flex w-28 flex-col gap-1.5">
@@ -399,7 +395,6 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
                 type="time"
                 value={startTime}
                 onChange={e => setStartTime(e.target.value)}
-                onBlur={() => checkDateConflict(date, startTime, endTime)}
               />
             </div>
             <div className="flex w-28 flex-col gap-1.5">
@@ -409,13 +404,12 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
                 type="time"
                 value={endTime}
                 onChange={e => setEndTime(e.target.value)}
-                onBlur={() => checkDateConflict(date, startTime, endTime)}
               />
             </div>
           </div>
           {dateConflict && (
             <p className="text-destructive text-xs">
-              Conflito com festa já confirmada neste horário. Escolha outro horário.
+              Já existe uma festa agendada neste dia. Escolha outra data.
             </p>
           )}
           {errors.date && !dateConflict && (

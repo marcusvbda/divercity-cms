@@ -88,6 +88,29 @@ export function isAdultsCountVariable(variable: string): boolean {
 }
 
 export const MAX_PARTICIPANTS = 50
+export const MIN_CHILDREN = 10
+
+export const REQUIRED_INTAKE_FIELDS = [
+  'cliente_name',
+  'cliente_rg',
+  'cliente_cpf',
+  'cliente_endereco',
+  'cliente_numero',
+  'cliente_bairro',
+  'cliente_cep',
+  'cliente_cidade',
+  'cliente_estado',
+  'cliente_phone',
+  'cliente_email',
+] as const
+
+export function isRequiredIntakeField(variable: string): boolean {
+  return (REQUIRED_INTAKE_FIELDS as readonly string[]).includes(variable)
+}
+
+export function isFullName(value: string): boolean {
+  return value.trim().split(/\s+/).filter((part) => part.length > 0).length >= 2
+}
 
 export const INTAKE_FIELDS = [
   'cliente_name',

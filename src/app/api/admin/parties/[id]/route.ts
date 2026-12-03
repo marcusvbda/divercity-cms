@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/authz'
 import { deletePartiesCascade } from '@/lib/parties'
+import { isSlotAvailable } from '@/lib/party-budget'
 import { UpdatePartySchema, getParticipantsError } from '@/lib/schemas/parties'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -33,29 +34,21 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const participantsError = getParticipantsError(partyData.childrenCount, partyData.adultsCount)
   if (participantsError) return NextResponse.json({ error: participantsError }, { status: 400 })
 
+  const current = await prisma.party.findUnique({
+    where: { id: Number(id) },
+    select: { date: true, childrenCount: true, adultsCount: true, totalParticipants: true },
+  })
+  if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
   const newStart = new Date(parsed.data.date)
   const newEnd = parsed.data.dateEnd
     ? new Date(parsed.data.dateEnd)
     : new Date(newStart.getTime() + 4 * 60 * 60 * 1000)
 
-  const confirmedParties = await prisma.party.findMany({
-    where: { status: 'confirmed', id: { not: Number(id) } },
-    select: { id: true, date: true, dateEnd: true },
-  })
-  const conflict = confirmedParties.some(p => {
-    const pStart = new Date(p.date)
-    const pEnd = p.dateEnd ? new Date(p.dateEnd) : new Date(pStart.getTime() + 4 * 60 * 60 * 1000)
-    return newStart < pEnd && newEnd > pStart
-  })
-  if (conflict) {
-    return NextResponse.json({ error: 'Conflito com festa já confirmada neste horário' }, { status: 409 })
+  const dayChanged = newStart.toISOString().slice(0, 10) !== current.date.toISOString().slice(0, 10)
+  if (dayChanged && !(await isSlotAvailable(newStart, newEnd, Number(id)))) {
+    return NextResponse.json({ error: 'Já existe uma festa agendada neste dia' }, { status: 409 })
   }
-
-  const current = await prisma.party.findUnique({
-    where: { id: Number(id) },
-    select: { childrenCount: true, adultsCount: true, totalParticipants: true },
-  })
-  if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const nextChildren = partyData.childrenCount === undefined ? current.childrenCount : partyData.childrenCount
   const nextAdults = partyData.adultsCount === undefined ? current.adultsCount : partyData.adultsCount

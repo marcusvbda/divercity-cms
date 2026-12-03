@@ -27,6 +27,27 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'card', label: 'Cartão' },
 ]
 
+export function getPaymentPlanNotes(plan: string, childrenCount: number): string[] {
+  if (plan === 'partial') {
+    return [
+      'O valor dos passaportes deverá ser acertado no dia do evento, em 1x no cartão ou PIX, sendo no mínimo 10 unidades.',
+      'Se houver excedentes, serão contabilizados junto.',
+    ]
+  }
+  if (plan === 'total') {
+    return ['O mínimo de 10 passaportes + qualquer excedente será cobrado no dia do evento, em 1x no cartão ou PIX.']
+  }
+  if (plan === 'advance_passports') {
+    return [
+      childrenCount > 0
+        ? `Pagamento antecipado de todos os passaportes: ${childrenCount} ${childrenCount === 1 ? 'passaporte' : 'passaportes'}, igual à quantidade de crianças informada.`
+        : 'Pagamento antecipado de todos os passaportes: igual à quantidade de crianças informada.',
+      'Se não usar todos os passaportes, o valor não é reembolsado.',
+    ]
+  }
+  return []
+}
+
 export const CARD_INSTALLMENTS = [1, 2, 3] as const
 
 export type PaymentChoice = {

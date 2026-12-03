@@ -3,6 +3,7 @@ import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { CreatePartySchema, getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
 import { requireRole } from '@/lib/authz'
+import { isSlotAvailable } from '@/lib/party-budget'
 
 export async function GET(req: NextRequest) {
   const { response: authResponse } = await requireRole(['admin'])
@@ -72,17 +73,8 @@ export async function POST(req: NextRequest) {
     ? new Date(parsed.data.dateEnd)
     : new Date(newStart.getTime() + 4 * 60 * 60 * 1000)
 
-  const blockingParties = await prisma.party.findMany({
-    where: { status: { not: 'cancelled' } },
-    select: { id: true, date: true, dateEnd: true },
-  })
-  const conflict = blockingParties.some(p => {
-    const pStart = new Date(p.date)
-    const pEnd = p.dateEnd ? new Date(p.dateEnd) : new Date(pStart.getTime() + 4 * 60 * 60 * 1000)
-    return newStart < pEnd && newEnd > pStart
-  })
-  if (conflict) {
-    return NextResponse.json({ error: 'Conflito com outra festa já agendada neste horário' }, { status: 409 })
+  if (!(await isSlotAvailable(newStart, newEnd))) {
+    return NextResponse.json({ error: 'Já existe uma festa agendada neste dia' }, { status: 409 })
   }
 
   const template = parsed.data.contractTemplateId

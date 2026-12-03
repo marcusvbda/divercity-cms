@@ -8,6 +8,9 @@ import {
   isAdultsCountVariable,
   isChildrenCountVariable,
   MAX_PARTICIPANTS,
+  MIN_CHILDREN,
+  REQUIRED_INTAKE_FIELDS,
+  isFullName,
   isClientEditablePartyVariable,
   utcDateInput,
   utcTimeInput,
@@ -65,6 +68,20 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ hash
     cardInstallments: choice.method === 'card' ? choice.installments : null,
   }
 
+  const submitted = parsed.data
+  const hasValue = (key: string) => (submitted[key] ?? '').trim() !== ''
+  const missingRequired = REQUIRED_INTAKE_FIELDS.some((key) => !hasValue(key))
+  if (missingRequired) {
+    return NextResponse.json({ error: 'Preencha todos os campos obrigatórios' }, { status: 400 })
+  }
+  if (!isFullName(submitted.cliente_name)) {
+    return NextResponse.json({ error: 'Informe o nome completo' }, { status: 400 })
+  }
+  const childrenKey = Object.keys(submitted).find(isChildrenCountVariable)
+  if (!childrenKey || !hasValue(childrenKey)) {
+    return NextResponse.json({ error: `A quantidade de crianças deve ser no mínimo ${MIN_CHILDREN}` }, { status: 400 })
+  }
+
   const { party } = existing
   const customerData: Partial<Record<CustomerFieldName, string>> = {}
   const partySchedule: { festa_date?: string; festa_starttime?: string; festa_endtime?: string } = {}
@@ -75,6 +92,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ hash
     const value = rawValue.trim()
 
     if (isAdultsCountVariable(key)) {
+      if (value === '') continue
       if (!/^\d{1,3}$/.test(value)) {
         return NextResponse.json({ error: 'Informe a quantidade de adultos (0 ou mais)' }, { status: 400 })
       }
@@ -83,8 +101,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ hash
     }
 
     if (isChildrenCountVariable(key)) {
-      if (!/^\d{1,3}$/.test(value) || Number(value) < 1) {
-        return NextResponse.json({ error: 'A quantidade de crianças deve ser no mínimo 1' }, { status: 400 })
+      if (!/^\d{1,3}$/.test(value) || Number(value) < MIN_CHILDREN) {
+        return NextResponse.json({ error: `A quantidade de crianças deve ser no mínimo ${MIN_CHILDREN}` }, { status: 400 })
       }
       childrenCount = Number(value)
       continue
@@ -171,7 +189,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ hash
       const effectiveEnd = newEnd ?? new Date(newStart.getTime() + 4 * 60 * 60 * 1000)
       if (!(await isSlotAvailable(newStart, effectiveEnd, party.id))) {
         return NextResponse.json(
-          { error: 'Esse horário não está disponível. Escolha outro ou fale com o Divercity Park.' },
+          { error: 'Esta data não está disponível. Escolha outra ou fale com o Divercity Park.' },
           { status: 409 },
         )
       }
