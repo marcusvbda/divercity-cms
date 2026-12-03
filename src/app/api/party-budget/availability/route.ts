@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isFeatureEnabled } from "@/lib/features";
-import { getPartyDateEnd, isSlotAvailable } from "@/lib/party-budget";
+import { getPartyDateEnd, isSlotAvailable, PARTY_DURATION_MS } from "@/lib/party-budget";
+import { getHolidayDates } from "@/lib/party-holidays";
+import { getPartyScheduleError, wallClockInParkTimezone } from "@/lib/party-schedule";
 
 export async function GET(req: NextRequest) {
   if (!(await isFeatureEnabled("party_budget"))) {
@@ -18,6 +20,14 @@ export async function GET(req: NextRequest) {
   const date = new Date(dateParam);
   if (Number.isNaN(date.getTime())) {
     return NextResponse.json({ error: 'Parâmetro "date" inválido' }, { status: 400 });
+  }
+
+  const scheduleError = getPartyScheduleError(
+    wallClockInParkTimezone(date, PARTY_DURATION_MS / 60000),
+    await getHolidayDates(),
+  );
+  if (scheduleError) {
+    return NextResponse.json({ available: false, error: scheduleError });
   }
 
   const available = await isSlotAvailable(date, getPartyDateEnd(date));

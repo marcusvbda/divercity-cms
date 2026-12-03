@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { CreatePartySchema, getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
 import { requireRole } from '@/lib/authz'
 import { isSlotAvailable } from '@/lib/party-budget'
+import { getHolidayDates } from '@/lib/party-holidays'
+import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
 
 export async function GET(req: NextRequest) {
   const { response: authResponse } = await requireRole(['admin'])
@@ -72,6 +74,12 @@ export async function POST(req: NextRequest) {
   const newEnd = parsed.data.dateEnd
     ? new Date(parsed.data.dateEnd)
     : new Date(newStart.getTime() + 4 * 60 * 60 * 1000)
+
+  const scheduleError = getPartyScheduleError(
+    wallClockFromUtcDigits(newStart, parsed.data.dateEnd ? newEnd : null),
+    await getHolidayDates(),
+  )
+  if (scheduleError) return NextResponse.json({ error: scheduleError }, { status: 400 })
 
   if (!(await isSlotAvailable(newStart, newEnd))) {
     return NextResponse.json({ error: 'Já existe uma festa agendada neste dia' }, { status: 409 })

@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isSlotAvailable } from '@/lib/party-budget'
+import { getHolidayDates } from '@/lib/party-holidays'
+import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
 import { validatePaymentChoice } from '@/lib/payment-choice'
 import {
   getCustomerField,
@@ -186,6 +188,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ hash
       if (newStart.getTime() <= Date.now()) {
         return NextResponse.json({ error: 'A data da festa deve ser no futuro' }, { status: 400 })
       }
+      const scheduleError = getPartyScheduleError(wallClockFromUtcDigits(newStart, newEnd), await getHolidayDates())
+      if (scheduleError) return NextResponse.json({ error: scheduleError }, { status: 400 })
       const effectiveEnd = newEnd ?? new Date(newStart.getTime() + 4 * 60 * 60 * 1000)
       if (!(await isSlotAvailable(newStart, effectiveEnd, party.id))) {
         return NextResponse.json(

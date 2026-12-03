@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { isFeatureEnabled } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { PartyBudgetReservationSchema } from "@/lib/schemas/parties";
-import { computeQuote, getPartyDateEnd, isSlotAvailable } from "@/lib/party-budget";
+import { computeQuote, getPartyDateEnd, isSlotAvailable, PARTY_DURATION_MS } from "@/lib/party-budget";
+import { getHolidayDates } from "@/lib/party-holidays";
+import { getPartyScheduleError, wallClockInParkTimezone } from "@/lib/party-schedule";
 
 export async function POST(req: NextRequest) {
   if (!(await isFeatureEnabled("party_budget"))) {
@@ -43,6 +45,14 @@ export async function POST(req: NextRequest) {
       },
       { status: 500 }
     );
+  }
+
+  const scheduleError = getPartyScheduleError(
+    wallClockInParkTimezone(date, PARTY_DURATION_MS / 60000),
+    await getHolidayDates(),
+  );
+  if (scheduleError) {
+    return NextResponse.json({ error: scheduleError }, { status: 400 });
   }
 
   const available = await isSlotAvailable(date, dateEnd);

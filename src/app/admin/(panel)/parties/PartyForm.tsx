@@ -27,6 +27,7 @@ import {
 import { CONTRACT_PAYMENT_STATUS_LABELS } from '@/lib/contract-defaults'
 import { extractBodyVariables } from '@/lib/contract-render'
 import { getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
+import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
 import { PartialPaymentFields, type PartialPaymentValues } from './PartialPaymentFields'
 import type { Customer, ContractTemplate, ContractPaymentStatus, Party } from '@/types/parties'
 
@@ -177,6 +178,12 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
     if (!foundCustomer) newErrors.customer = 'Selecione um cliente'
     if (!date) newErrors.date = 'Data é obrigatória'
     if (endTime <= startTime) newErrors.date = 'Horário de fim deve ser após o início'
+    if (date && endTime > startTime) {
+      const scheduleError = getPartyScheduleError(
+        wallClockFromUtcDigits(new Date(`${date}T${startTime}:00.000Z`), new Date(`${date}T${endTime}:00.000Z`))
+      )
+      if (scheduleError) newErrors.date = scheduleError
+    }
     if (dateConflict) newErrors.date = 'Já existe uma festa agendada neste dia'
 
     const children = childrenCount.trim() === '' ? null : Number(childrenCount)

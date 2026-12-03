@@ -13,7 +13,7 @@ Itens abaixo vieram do levantamento do código. São **possíveis bugs ou lacuna
 
 **Segurança**
 
-- APIs `/api/admin/{customers,services,contract-templates,contract-variables,contracts,parties}` não checam sessão nem role. Isso inclui `GET /api/admin/contracts` (traz CPF dos clientes) e o PDF do DocuSign.
+- APIs `/api/admin/{customers,services,contract-templates,contract-variables,contracts,parties}` (inclusive `status`, `apply-template`, `payment`, `pdf` e `details`) chamam `requireRole(['admin'])`; este ponto antigo deixou de valer. O servidor MCP (`/api/mcp`) reaproveita essas rotas com a sessão do usuário `admin` autenticado por OAuth.
 - APIs do CMS e as actions `revalidateCMS*` aceitam qualquer role autenticada (um `operator` consegue editar o CMS chamando a API).
 - `updateSettings` (settings) não checa sessão nem role e não valida chaves. `settings/page.tsx` envia ao client os valores dos segredos (Stripe, Google, Instagram), guardados em texto puro.
 - Webhook `/api/webhooks/docusign` sem validação de assinatura; `void`/`declined` cancelam o contrato mas não a festa.
@@ -36,7 +36,7 @@ Itens abaixo vieram do levantamento do código. São **possíveis bugs ou lacuna
 
 - `DataTable`: sem estado de erro (401/403/500 viram "Nenhum item encontrado"), busca sem debounce, filtros não vão para a URL. Telas de detalhe da Operação tratam qualquer erro como "Compra não encontrada".
 - `page`, `perPage`, `status`, `dir` não são validados nas APIs (valores inválidos geram 500).
-- Erros Zod chegam como objeto; `parties/new` e `parties/[id]` passam esse objeto ao `toast.error`.
+- Erros Zod chegam como objeto; `parties/[id]` (editar) passa esse objeto ao `toast.error` (`parties/new` já trata `error` em texto e o erro de `contract`).
 - DELETE de clientes, serviços e modelos não trata erro no front (toast de sucesso mesmo com falha); cliente ou modelo em uso gera 500 por FK; apagar o modelo padrão deixa a reserva pública sem modelo.
 - DELETE de passaporte checa só crianças, não acompanhantes.
 - Busca de cliente por CPF com pontuação não encontra (banco guarda só dígitos).
@@ -54,16 +54,15 @@ Itens abaixo vieram do levantamento do código. São **possíveis bugs ou lacuna
 
 **Festas e contratos**
 
-- `PUT /api/admin/parties/[id]` reverte `status` para `pending` (default do schema) porque o formulário não envia `status`.
+- Resolvido: o `PUT /api/admin/parties/[id]` usa `UpdatePartySchema` (sem `status`) e não altera mais o status; a troca de status é feita por `PATCH /api/admin/parties/[id]/status`.
 - Fuso: o form envia hora como UTC (`…Z`) mas lê em hora local; em UTC-3 a hora desloca 3 h a cada edição. Filtro de data da API usa UTC.
-- Conflito de horário: `POST` e `PUT` usam regras diferentes; o checador do front vê só as 15 primeiras festas; duração padrão 4 h (admin) vs 3 h (público). Sem constraint no banco.
+- Conflito de data: a regra agora é uma festa por dia (`isSlotAvailable`, dia UTC), usada em `POST` e `PUT` (só se o dia mudou) e no formulário (consulta `GET /api/admin/parties?date=`); há também regras de horário (`src/lib/party-schedule.ts`). Restam: duração padrão 4 h (admin) vs 3 h (público) e ausência de constraint no banco. Detalhes em [`party-contracts`](../party-contracts/spec.md).
 - Dropdown de modelos no `PartyForm` traz só os 15 primeiros; calendário usa as 100 primeiras festas, sem filtro de mês.
-- `contract-variables` lista chaves camelCase (ex.: `festa_dateEnd`) e `buildDefaultValues` preenche snake_case (`festa_date_end`); confirmar no banco. Valores monetários saem sem formatação e `status` sem tradução.
-- Trocar o modelo da festa não altera o corpo do contrato. Editar um modelo altera contratos `in_review` já enviados ao DocuSign.
+- `festa_status` sai em inglês no contrato (`contract-variables` agora lista nomes fixos e os valores monetários e datas já saem formatados).
+- Trocar o modelo pelo formulário da festa não altera o corpo do contrato (só "Aplicar modelo" na aba "Contrato", `POST /api/admin/contracts/[id]/apply-template`, copia o corpo). Editar um modelo altera contratos `in_review` já enviados ao DocuSign.
 - `mark-sent` e `toggle-link` não checam o status do contrato.
-- `/admin/parties/contracts` não tem link de acesso; rótulos de status de contrato diferem entre telas.
+- `/admin/parties/contracts` não tem link de acesso.
 - Rota de contratos do cliente exige e-mail, mas e-mail é opcional no cadastro e na reserva pública.
-- `DELETE /api/admin/parties/[id]` existe sem uso na UI e falha por FK se houver contrato ou convidado.
 
 **Operação**
 
@@ -78,4 +77,4 @@ Itens abaixo vieram do levantamento do código. São **possíveis bugs ou lacuna
 **Em andamento fora desta feature**
 
 - O working tree tem mudanças não commitadas em `prisma/schema.prisma` (modelos `TicketPass`, `TicketPassKind`, `TicketPassStatus`) e nos fluxos de checkout e finalização de pagamento, ligadas a `docs/features/ticket-in-advance/`. A seção 2.11 foi levantada com os models `TicketOrder`/`TicketChild`/`TicketCompanion` e pode mudar quando essa feature for concluída; reconciliar com `/update-feature-spec`.
-- Não verificado: tempo de expiração do access token (config do Supabase) e se as colunas reais do banco batem com os nomes de `contract-variables`.
+- Não verificado: tempo de expiração do access token (config do Supabase).

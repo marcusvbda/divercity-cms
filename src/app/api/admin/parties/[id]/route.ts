@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/authz'
 import { deletePartiesCascade } from '@/lib/parties'
 import { isSlotAvailable } from '@/lib/party-budget'
+import { getHolidayDates } from '@/lib/party-holidays'
+import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
 import { UpdatePartySchema, getParticipantsError } from '@/lib/schemas/parties'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -44,6 +46,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const newEnd = parsed.data.dateEnd
     ? new Date(parsed.data.dateEnd)
     : new Date(newStart.getTime() + 4 * 60 * 60 * 1000)
+
+  const scheduleError = getPartyScheduleError(
+    wallClockFromUtcDigits(newStart, parsed.data.dateEnd ? newEnd : null),
+    await getHolidayDates(),
+  )
+  if (scheduleError) return NextResponse.json({ error: scheduleError }, { status: 400 })
 
   const dayChanged = newStart.toISOString().slice(0, 10) !== current.date.toISOString().slice(0, 10)
   if (dayChanged && !(await isSlotAvailable(newStart, newEnd, Number(id)))) {
