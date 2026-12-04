@@ -29,6 +29,7 @@ import { extractBodyVariables } from '@/lib/contract-render'
 import { currencyToWordsPtBR } from '@/lib/currency-words'
 import { getParticipantsError, getPartialPaymentErrors } from '@/lib/schemas/parties'
 import { getPartyScheduleError, wallClockFromUtcDigits } from '@/lib/party-schedule'
+import { GuestsEditor } from './GuestsEditor'
 import { PartialPaymentFields, type PartialPaymentValues } from './PartialPaymentFields'
 import type { Customer, ContractTemplate, ContractPaymentStatus, Party } from '@/types/parties'
 
@@ -471,6 +472,13 @@ export function PartyForm({ mode, defaultValues, onSubmit, isLoading }: Props) {
           </div>
           {errors.childrenCount && <p className="text-destructive text-xs">{errors.childrenCount}</p>}
           {errors.adultsCount && <p className="text-destructive text-xs">{errors.adultsCount}</p>}
+          {mode === 'edit' && defaultValues?.id ? (
+            <GuestsEditor party={{ ...defaultValues, id: defaultValues.id }} />
+          ) : (
+            <p className="text-muted-foreground border-t pt-3 text-xs">
+              Os nomes dos convidados podem ser cadastrados depois que a festa for salva.
+            </p>
+          )}
         </CardContent>
       </Card>
 

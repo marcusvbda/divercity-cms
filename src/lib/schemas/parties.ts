@@ -179,7 +179,7 @@ export const PartyBudgetReservationSchema = CustomerSchema.extend({
 
 export const GuestTypeSchema = z.enum(["child", "adult"]);
 export const GuestSchema = z.object({
-  name: z.string().min(1, "Nome é obrigatório"),
+  name: z.string().trim().min(1, "Nome é obrigatório"),
   type: GuestTypeSchema,
 });
 

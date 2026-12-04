@@ -9,11 +9,12 @@ import type { Guest, GuestType } from '@/types/parties'
 
 type Props = { hash: string }
 
-type GuestsResponse = {
+export type GuestsResponse = {
   guests: Guest[]
   total: number
   limit: number
   quotedTotalParticipants: number | null
+  party: { customerName: string; date: string; dateEnd: string | null }
 }
 
 export function GuestList({ hash }: Props) {

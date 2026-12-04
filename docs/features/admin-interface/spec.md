@@ -70,7 +70,7 @@ Interface administrativa do Divercity Park, em `/admin`: login, painel com naveg
 
 ### 2.9 Festas e contratos
 
-- Agenda (`/admin/parties`: lista e calendário), nova festa, detalhe com abas "Dados" e "Contrato", cancelar/excluir, status (inclui "Realizada", aplicada automaticamente depois do dia da festa), pagamento (com valor por extenso), pendências (flag na lista e aviso no detalhe), decoração, "Respostas do cliente", link e PDF do contrato: descritos em [party-contracts](../party-contracts/spec.md) (2.4 e 2.5). As rotas `/api/admin/{parties,contracts}/**` exigem `admin`.
+- Agenda (`/admin/parties`: lista e calendário), nova festa, detalhe com abas "Dados" e "Contrato", cancelar/excluir, status (inclui "Realizada", aplicada automaticamente depois do dia da festa), pagamento (com valor por extenso), pendências (flag na lista e aviso no detalhe), decoração, nomes dos convidados (com link para o cliente preencher e a "Lista de entrada" para imprimir), "Respostas do cliente", link e PDF do contrato: descritos em [party-contracts](../party-contracts/spec.md) (2.4 e 2.5). As rotas `/api/admin/{parties,contracts}/**` exigem `admin`.
 
 ### 2.10 Modelos de contrato e Clientes
 

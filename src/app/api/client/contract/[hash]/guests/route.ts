@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ has
 
   const contract = await prisma.contract.findUnique({
     where: { clientToken: hash },
-    include: { party: { include: { guests: { orderBy: { createdAt: 'asc' } } } } },
+    include: { party: { include: { customer: true, guests: { orderBy: { createdAt: 'asc' } } } } },
   })
 
   if (!contract) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -26,6 +26,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ has
     total: guests.length,
     limit: GUEST_LIMIT,
     quotedTotalParticipants: contract.party.totalParticipants,
+    party: {
+      customerName: contract.party.customer.name,
+      date: contract.party.date,
+      dateEnd: contract.party.dateEnd,
+    },
   })
 }
 
